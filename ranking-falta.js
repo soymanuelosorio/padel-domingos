@@ -20,7 +20,11 @@
       x.big.appendChild(el);
     });
   }
+  window.__faltaOK = true;
+  window.pintarFalta = pintar;
   function pintarDosVeces() { pintar(); setTimeout(pintar, 700); }
+  let vueltas = 0;
+  const reloj = setInterval(() => { pintar(); if (++vueltas > 24) clearInterval(reloj); }, 500);
   window.addEventListener("hashchange", () => setTimeout(pintarDosVeces, 90));
   const obs = new MutationObserver(() => setTimeout(pintar, 60));
   document.addEventListener("DOMContentLoaded", () => {
