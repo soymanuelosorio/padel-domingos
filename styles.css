@@ -130,3 +130,16 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .cru-mot{font-size:12px;color:#4b5c55;margin-top:2px}
 .cru-flechas{display:flex;flex-direction:column;gap:6px}
 .mini{width:44px;height:30px;border:1px solid rgba(0,0,0,.14);border-radius:9px;background:#fff;font-size:13px;line-height:1}
+
+/* editor: quitar set y parejas */
+.g{position:relative}
+.g .qx{position:absolute;top:-10px;right:-10px;width:44px;height:44px;border:0;background:transparent;font-size:18px;line-height:1;color:#9a4b3f;border-radius:50%}
+.g .qx:active{background:rgba(154,75,63,.12)}
+.pair.par-a{border-left:3px solid #0f3d2e}
+.pair.par-b{border-left:3px solid #b8791f}
+.pair h4{display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.a{background:#0f3d2e}
+.dot.b{background:#b8791f}
+.par-b .games input{border-color:#e0c79a}
+.chip.off{opacity:.38}
