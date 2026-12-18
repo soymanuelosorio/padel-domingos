@@ -605,7 +605,10 @@ function vistaCruces() {
   const cont = el("div", "card pad0");
   app.appendChild(cont);
   const pie = el("div", "card");
-  pie.innerHTML = `<button class="btn" id="usar">Anotar con estos cruces</button>`;
+  pie.innerHTML = `<button class="btn" id="usar">Usar este orden al anotar</button>
+    <details class="crit"><summary>Cómo se ordenan</summary>
+      <p>Se calcula la fuerza de cada pareja con el promedio de juegos por partido de sus dos jugadores. Arranca el cruce más desigual y cierra el más parejo. Con cuatro jugadores son siempre los mismos tres cruces: lo que cambia es el orden.</p>
+    </details>`;
   app.appendChild(pie);
 
   function pintarChips() {
@@ -625,24 +628,33 @@ function vistaCruces() {
   function pintar() {
     cont.innerHTML = "";
     if (!orden.length) return;
-    const peor = orden[0], mejor = orden[orden.length - 1];
-    cont.appendChild(el("div", "note", `Arranca el cruce más desigual (${n2(peor.dif)} juegos de diferencia) y cierra el más parejo (${n2(mejor.dif)}).`));
     orden.forEach((c, i) => {
+      const tot = (c.fa + c.fb) || 1;
+      const pa = Math.round((c.fa / tot) * 100);
+      const tag = c.dif < 0.75 ? '<span class="cru-tag par">parejo</span>'
+        : '<span class="cru-tag fav">favorito ' + esc(nombrePareja(c.fa > c.fb ? c.a : c.b)) + ' por ' + n1(c.dif) + (c.dif === 1 ? " juego" : " juegos") + '</span>';
       const row = el("div", "cruce");
-      const body = el("div", "cru-body");
-      body.innerHTML = `<div class="cru-num">Partido ${i + 1}</div>
-        <div class="cru-par"><b>${esc(nombrePareja(c.a))}</b><span>${n2(c.fa)}</span></div>
-        <div class="cru-par"><b>${esc(nombrePareja(c.b))}</b><span>${n2(c.fb)}</span></div>
-        ${c.descansa ? `<div class="cru-rest">Descansa ${esc(nombre(c.descansa))}</div>` : ""}
-        ${c.descansan ? `<div class="cru-rest">Descansan ${esc(c.descansan.map(nombre).join(" y "))}</div>` : ""}
-        <div class="cru-mot">${esc(textoDiferencia(c))}</div>`;
-      const fl = el("div", "cru-flechas");
-      const up = el("button", "mini", "↑"); up.setAttribute("aria-label", "Subir partido " + (i + 1));
-      const dn = el("button", "mini", "↓"); dn.setAttribute("aria-label", "Bajar partido " + (i + 1));
-      up.onclick = () => { if (i > 0) { const t = orden[i - 1]; orden[i - 1] = orden[i]; orden[i] = t; pintar(); } };
-      dn.onclick = () => { if (i < orden.length - 1) { const t = orden[i + 1]; orden[i + 1] = orden[i]; orden[i] = t; pintar(); } };
-      fl.appendChild(up); fl.appendChild(dn);
-      row.appendChild(body); row.appendChild(fl);
+      row.innerHTML = `
+        <div class="cru-head"><span class="cru-num">Partido ${i + 1}</span>${tag}</div>
+        <div class="cru-p"><b>${esc(nombrePareja(c.a))}</b></div>
+        <div class="cru-vs">vs</div>
+        <div class="cru-p"><b>${esc(nombrePareja(c.b))}</b></div>
+        <div class="cru-bar"><span class="ba" style="width:${pa}%"></span><span class="bb" style="width:${100 - pa}%"></span></div>
+        <div class="cru-foot">
+          <span class="cru-rest">${c.descansa ? "Descansa " + esc(nombre(c.descansa)) : (c.descansan ? "Descansan " + esc(c.descansan.map(nombre).join(" y ")) : "")}</span>
+          <span class="cru-acc">
+            <button class="ord" data-d="-1" ${i === 0 ? "disabled" : ""}>↑ Subir</button>
+            <button class="ord" data-d="1" ${i === orden.length - 1 ? "disabled" : ""}>↓ Bajar</button>
+          </span>
+        </div>`;
+      row.querySelectorAll(".ord").forEach(b => {
+        b.onclick = () => {
+          const d = parseInt(b.dataset.d, 10), j = i + d;
+          if (j < 0 || j >= orden.length) return;
+          const t = orden[j]; orden[j] = orden[i]; orden[i] = t;
+          pintar();
+        };
+      });
       cont.appendChild(row);
     });
   }
