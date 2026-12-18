@@ -1,0 +1,14 @@
+{
+  "name": "Pádel Pitukos",
+  "short_name": "Pitukos",
+  "description": "Ranking, jornadas y cruces del grupo de pádel de los domingos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f7f4",
+  "theme_color": "#0f3d2e",
+  "lang": "es",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
