@@ -47,8 +47,17 @@ function guardarJornada(j) {
   return id;
 }
 
+function libro() {
+  var activo = null;
+  try { activo = SpreadsheetApp.getActive(); } catch (e) { activo = null; }
+  if (activo) return activo;
+  var id = PropertiesService.getScriptProperties().getProperty("SHEET_ID");
+  if (!id) throw new Error("Falta la propiedad SHEET_ID");
+  return SpreadsheetApp.openById(id);
+}
+
 function hoja(nombre) {
-  var ss = SpreadsheetApp.getActive();
+  var ss = libro();
   var sh = ss.getSheetByName(nombre);
   if (!sh) {
     sh = ss.insertSheet(nombre);
@@ -80,7 +89,9 @@ function leerDatos() {
   });
   var jornadas = filas("jornadas").map(function (r) {
     var j = { id: String(r.id) };
-    j.fecha = r.fecha ? Utilities.formatDate(new Date(r.fecha), "America/Bogota", "yyyy-MM-dd") : null;
+    if (!r.fecha) j.fecha = null;
+    else if (typeof r.fecha === "string") j.fecha = r.fecha.slice(0, 10);
+    else j.fecha = Utilities.formatDate(new Date(r.fecha), "America/Bogota", "yyyy-MM-dd");
     if (r.etiqueta) j.etiqueta = String(r.etiqueta);
     if (r.corto) j.corto = String(r.corto);
     if (r.nota) j.nota = String(r.nota);
