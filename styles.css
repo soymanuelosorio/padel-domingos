@@ -169,4 +169,4 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 }
 
 /* cuanto falta para el de arriba */
-.big .falta{display:block;font-style:normal;font-size:10.5px;font-weight:600;color:#6b7f77;letter-spacing:0;margin-top:4px}
+.who .falta{display:block;font-style:normal;font-size:10.5px;font-weight:600;color:#6b7f77;letter-spacing:0;margin-top:3px;line-height:1.3}
