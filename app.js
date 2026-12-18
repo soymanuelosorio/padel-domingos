@@ -411,8 +411,8 @@ function editorJornada(pre) {
       <span class="muted small">Toca un jugador para ubicarlo</span>
     </div>
     <div class="pairs" style="margin-top:12px">
-      <div class="pair"><h4>Pareja A</h4><div class="who2" id="pa">—</div><div class="games" id="ga"></div></div>
-      <div class="pair"><h4>Pareja B</h4><div class="who2" id="pb">—</div><div class="games" id="gb"></div></div>
+      <div class="pair par-a"><h4><span class="dot a"></span>Pareja A</h4><div class="who2" id="pa">—</div><div class="games" id="ga"></div></div>
+      <div class="pair par-b"><h4><span class="dot b"></span>Pareja B</h4><div class="who2" id="pb">—</div><div class="games" id="gb"></div></div>
     </div>
     <div class="chips" id="pool" style="margin-top:10px"></div>
     <div class="btn-row" style="margin-top:12px">
@@ -455,6 +455,14 @@ function editorJornada(pre) {
         inp.oninput = () => { const v = parseInt(inp.value, 10); sets[i][idx] = isNaN(v) ? null : v; };
         wrap.appendChild(inp);
         wrap.appendChild(el("small", null, "set " + (i + 1)));
+        if (i > 0) {
+          const q = el("button", "qx", "×");
+          q.type = "button";
+          q.setAttribute("aria-label", "Quitar set " + (i + 1));
+          q.title = "Quitar este set";
+          q.onclick = () => { sets.splice(i, 1); pintarJuegos(); };
+          wrap.appendChild(q);
+        }
         box.appendChild(wrap);
       });
     });
@@ -465,9 +473,11 @@ function editorJornada(pre) {
     $("#pb").textContent = actual.b.map(nombre).join(" y ") || "—";
     pintarJuegos();
     const pool = $("#pool"); pool.innerHTML = "";
+    const lleno = actual.a.length === 2 && actual.b.length === 2;
     [...sel].forEach(id => {
       const dentro = actual.a.includes(id) || actual.b.includes(id);
-      const b = el("button", "chip" + (dentro ? " on" : ""), esc(nombre(id)));
+      const b = el("button", "chip" + (dentro ? " on" : "") + (lleno && !dentro ? " off" : ""), esc(nombre(id)));
+      if (lleno && !dentro) { b.disabled = true; b.title = "Las dos parejas ya están completas"; }
       b.onclick = () => {
         if (actual.a.includes(id)) { actual.a = actual.a.filter(x => x !== id); actual.b.push(id); }
         else if (actual.b.includes(id)) { actual.b = actual.b.filter(x => x !== id); }
