@@ -120,7 +120,7 @@ function vistaRanking() {
     card.lastChild.href = "#/jugador/" + j.id;
   });
   app.appendChild(card);
-  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. Toca un jugador para ver su perfil."));
+  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. La línea de cada jugador dice cuántos juegos por partido le faltan para alcanzar al que tiene justo arriba. Toca un jugador para ver su perfil."));
 
   if (invitados.length) {
     app.appendChild(el("div", "sec", "Invitados"));
@@ -631,17 +631,17 @@ function pintarFalta() {
     const nb = r.querySelector(".who b");
     const big = r.querySelector(".big");
     const m = big ? (big.textContent.match(/[0-9]+\.[0-9]+/) || [])[0] : null;
-    return { big, nombre: nb ? nb.textContent.trim() : "", val: m ? parseFloat(m) : NaN };
+    return { big, who: r.querySelector(".who"), nombre: nb ? nb.textContent.trim() : "", val: m ? parseFloat(m) : NaN };
   }).filter(x => x.big && !isNaN(x.val));
   filas.forEach((x, i) => {
-    if (i === 0 || x.big.querySelector(".falta")) return;
+    if (i === 0 || !x.who || x.who.querySelector(".falta")) return;
     const prev = filas[i - 1];
     const d = prev.val - x.val;
     if (!(d > 0)) return;
     const it = document.createElement("i");
     it.className = "falta";
-    it.textContent = "a " + d.toFixed(2) + " de " + prev.nombre;
-    x.big.appendChild(it);
+    it.textContent = d.toFixed(2) + " juegos/partido para alcanzar a " + prev.nombre;
+    x.who.appendChild(it);
   });
 }
 
