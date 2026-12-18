@@ -120,26 +120,25 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .games small{display:block;font-size:8px;color:var(--ink2);font-weight:700;margin-top:3px;letter-spacing:.03em;text-align:center}
 
 /* cruces sugeridos */
-.cruce{display:flex;gap:10px;align-items:flex-start;padding:13px 16px;border-bottom:1px solid rgba(0,0,0,.07)}
-.cruce:last-child{border-bottom:0}
-.cru-body{flex:1;display:flex;flex-direction:column;gap:3px}
-.cru-num{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a8b83}
-.cru-par{display:flex;justify-content:space-between;gap:10px;font-size:15px}
-.cru-par span{color:#7a8b83;font-variant-numeric:tabular-nums}
+.cruce{padding:16px 16px 14px;border-bottom:1px solid rgba(0,0,0,.08);background:#fff}
+.cruce:first-child{border-top-left-radius:14px;border-top-right-radius:14px}
+.cruce:last-child{border-bottom:0;border-bottom-left-radius:14px;border-bottom-right-radius:14px}
+.cru-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.cru-num{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#7a8b83;font-weight:600}
+.cru-tag{font-size:11px;line-height:1;padding:6px 9px;border-radius:999px;font-weight:600}
+.cru-tag.par{background:#e7f0ea;color:#0f3d2e}
+.cru-tag.fav{background:#fbf1df;color:#8a5a12}
+.cru-p{font-size:16px;line-height:1.35;color:#12211b}
+.cru-vs{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a3b1aa;margin:4px 0}
+.cru-bar{display:flex;height:6px;border-radius:999px;overflow:hidden;margin:12px 0 10px;background:#eef2f0}
+.cru-bar .ba{background:#0f3d2e}
+.cru-bar .bb{background:#c9a25a}
+.cru-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 .cru-rest{font-size:12px;color:#8a6d3b}
-.cru-mot{font-size:12px;color:#4b5c55;margin-top:2px}
-.cru-flechas{display:flex;flex-direction:column;gap:6px}
-.mini{width:44px;height:30px;border:1px solid rgba(0,0,0,.14);border-radius:9px;background:#fff;font-size:13px;line-height:1}
-
-/* editor: quitar set y parejas */
-.g{position:relative}
-.g .qx{position:absolute;top:-10px;right:-10px;width:44px;height:44px;border:0;background:transparent;font-size:18px;line-height:1;color:#9a4b3f;border-radius:50%}
-.g .qx:active{background:rgba(154,75,63,.12)}
-.pair.par-a{border-left:3px solid #0f3d2e}
-.pair.par-b{border-left:3px solid #b8791f}
-.pair h4{display:flex;align-items:center;gap:6px}
-.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
-.dot.a{background:#0f3d2e}
-.dot.b{background:#b8791f}
-.par-b .games input{border-color:#e0c79a}
-.chip.off{opacity:.38}
+.cru-acc{display:flex;gap:8px}
+.ord{min-height:44px;padding:0 14px;border:1px solid rgba(0,0,0,.14);border-radius:12px;background:#fff;font-size:13px;color:#12211b}
+.ord:disabled{opacity:.35}
+.ord:active{background:#f3f6f4}
+.crit{margin-top:14px}
+.crit summary{font-size:13px;color:#5c6f67;cursor:pointer}
+.crit p{font-size:13px;line-height:1.5;color:#5c6f67;margin:8px 0 0}
