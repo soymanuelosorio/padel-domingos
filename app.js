@@ -1,0 +1,549 @@
+/* Pádel domingos — app estática, sin dependencias */
+const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const MESL = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const $ = (s, r) => (r || document).querySelector(s);
+const el = (t, c, h) => { const n = document.createElement(t); if (c) n.className = c; if (h != null) n.innerHTML = h; return n; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const n1 = v => (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+const n2 = v => (Math.round(v * 100) / 100).toFixed(2);
+
+const S = { datos: null, stats: null, api: null };
+
+function fechaCorta(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return { d: String(d), m: MES[m - 1] };
+}
+function fechaLarga(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} de ${MESL[m - 1]} de ${y}`;
+}
+function jugador(id) { return S.datos.jugadores.find(j => j.id === id) || { id, nombre: id, tipo: "invitado" }; }
+function nombre(id) { return jugador(id).nombre; }
+function nombrePareja(p) { return p.map(nombre).join(" y "); }
+
+/* ---------- motor de estadísticas ---------- */
+function calcular(datos) {
+  const st = {};
+  datos.jugadores.forEach(j => { st[j.id] = { id: j.id, pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, partGan: 0, detalle: 0, bloque: 0 }; });
+  const enBloque = new Set();
+  (datos.bloques || []).forEach(b => (b.jornadas || []).forEach(id => enBloque.add(id)));
+
+  const porJornada = {}; // jornadaId -> {id: puntos}
+  datos.jornadas.forEach(j => {
+    const puntos = {};
+    if (j.partidos && j.partidos.length) {
+      j.partidos.forEach(p => {
+        const setsA = p.sets.filter(s => s[0] > s[1]).length;
+        const setsB = p.sets.length - setsA;
+        [["a", 0, setsA, setsB], ["b", 1, setsB, setsA]].forEach(([k, i, gano, perdio]) => {
+          const propios = p[k];
+          let pf = 0, pc = 0;
+          p.sets.forEach(s => { pf += s[i]; pc += s[1 - i]; });
+          propios.forEach(id => {
+            const s = st[id]; if (!s) return;
+            s.pf += pf; s.pc += pc; s.partidos += 1; s.sets += p.sets.length;
+            s.setsGan += gano; s.partGan += gano > perdio ? 1 : 0; s.detalle += 1;
+            puntos[id] = (puntos[id] || 0) + pf;
+          });
+        });
+      });
+    } else if (j.totales) {
+      Object.keys(j.totales).forEach(id => { puntos[id] = j.totales[id]; });
+    }
+    porJornada[j.id] = puntos;
+  });
+
+  (datos.bloques || []).forEach(b => {
+    Object.keys(b.porJugador || {}).forEach(id => {
+      const s = st[id], r = b.porJugador[id]; if (!s) return;
+      s.pf += r.pf; s.pc += r.pc; s.partidos += r.partidos; s.sets += r.sets; s.bloque += 1;
+    });
+  });
+
+  Object.values(st).forEach(s => {
+    s.balance = s.pf - s.pc;
+    s.promPartido = s.partidos ? s.pf / s.partidos : 0;
+    s.promSet = s.sets ? s.pf / s.sets : 0;
+  });
+  return { porJugador: st, porJornada, enBloque };
+}
+
+/* ---------- orden de jornadas ---------- */
+function jornadasOrden(jornadas) {
+  const con = jornadas.filter(j => j.fecha).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  const sin = jornadas.filter(j => !j.fecha);
+  return con.concat(sin);
+}
+function etiquetaJornada(j) {
+  if (j.fecha) { const f = fechaCorta(j.fecha); return { d: f.d, m: f.m }; }
+  return { d: "—", m: "s/f" };
+}
+function tituloJornada(j) {
+  if (j.fecha) return fechaLarga(j.fecha);
+  return j.etiqueta || "Jornada sin fecha";
+}
+
+/* ---------- render base ---------- */
+function setSub(txt) { $("#sub").textContent = txt; }
+function toast(msg) {
+  const t = el("div", "toast", esc(msg)); document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+function marcarTab(name) {
+  document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === name));
+  window.scrollTo(0, 0);
+}
+
+/* ---------- vista: ranking ---------- */
+function vistaRanking() {
+  marcarTab("ranking");
+  const app = $("#app"); app.innerHTML = "";
+  const st = S.stats.porJugador;
+  const fijos = S.datos.jugadores.filter(j => j.tipo === "fijo" && st[j.id] && st[j.id].partidos)
+    .sort((a, b) => st[b.id].promPartido - st[a.id].promPartido);
+  const invitados = S.datos.jugadores.filter(j => j.tipo !== "fijo" && st[j.id] && st[j.id].partidos)
+    .sort((a, b) => st[b.id].promPartido - st[a.id].promPartido);
+
+  app.appendChild(el("div", "sec", "Ranking general"));
+  const card = el("div", "card pad0");
+  fijos.forEach((j, i) => {
+    const s = st[j.id];
+    const bal = s.balance >= 0 ? "up" : "down";
+    card.appendChild(el("a", "rk", `
+      <div class="pos">${i + 1}</div>
+      <div class="who"><b>${esc(j.nombre)}</b>
+        <span>${s.pf} a favor · ${s.pc} contra · <b class="${bal}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span>
+      </div>
+      <div class="big">${n2(s.promPartido)}<em>pts/partido</em></div>`));
+    card.lastChild.href = "#/jugador/" + j.id;
+  });
+  app.appendChild(card);
+  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. Toca un jugador para ver su perfil."));
+
+  if (invitados.length) {
+    app.appendChild(el("div", "sec", "Invitados"));
+    const c2 = el("div", "card pad0");
+    invitados.forEach((j, i) => {
+      const s = st[j.id];
+      c2.appendChild(el("a", "rk", `
+        <div class="pos">${i + 1}</div>
+        <div class="who"><b>${esc(j.nombre)}</b><span class="tag">INVITADO</span>
+          <span>${s.pf} a favor · ${s.pc} contra · ${s.partidos} partidos</span></div>
+        <div class="big">${n2(s.promPartido)}<em>pts/partido</em></div>`));
+      c2.lastChild.href = "#/jugador/" + j.id;
+    });
+    app.appendChild(c2);
+  }
+
+  const nJ = S.datos.jornadas.length;
+  const nP = S.datos.jornadas.reduce((a, j) => a + (j.partidos ? j.partidos.length : 0), 0);
+  app.appendChild(el("div", "sec", "Resumen"));
+  const g = el("div", "grid");
+  g.appendChild(el("div", "stat", `<b>${nJ}</b><span>Jornadas</span>`));
+  g.appendChild(el("div", "stat", `<b>${nP}</b><span>Partidos con detalle</span>`));
+  app.appendChild(g);
+}
+
+/* ---------- vista: jornadas ---------- */
+function vistaJornadas() {
+  marcarTab("jornadas");
+  const app = $("#app"); app.innerHTML = "";
+  app.appendChild(el("div", "sec", "Jornadas"));
+  const card = el("div", "card pad0");
+  const ord = jornadasOrden(S.datos.jornadas);
+  const lista = ord.filter(j => j.fecha).reverse().concat(ord.filter(j => !j.fecha));
+  lista.forEach(j => {
+    const e = etiquetaJornada(j);
+    const pts = S.stats.porJornada[j.id] || {};
+    const ids = Object.keys(pts);
+    const top = ids.slice().sort((a, b) => pts[b] - pts[a])[0];
+    const det = j.partidos ? `${j.partidos.length} partido${j.partidos.length > 1 ? "s" : ""}` : "solo totales";
+    const row = el("a", "jr", `
+      <div class="date"><b>${e.d}</b><span>${e.m}</span></div>
+      <div class="who"><b>${j.fecha ? "" : esc(j.etiqueta || "Sin fecha")}</b>
+        <span>${det}${top ? " · " + esc(nombre(top)) + " " + pts[top] : ""}</span></div>
+      <div class="chev">›</div>`);
+    row.href = "#/jornada/" + j.id;
+    card.appendChild(row);
+  });
+  app.appendChild(card);
+  app.appendChild(el("p", "muted small", "Las jornadas de noviembre vienen del resumen del papel: hay totales por jugador pero no el detalle de cada partido."));
+}
+
+/* ---------- vista: detalle de jornada ---------- */
+function vistaJornada(id) {
+  marcarTab("jornadas");
+  const app = $("#app"); app.innerHTML = "";
+  const j = S.datos.jornadas.find(x => x.id === id);
+  if (!j) { app.appendChild(el("div", "empty", "No encontré esa jornada.")); return; }
+  const pts = S.stats.porJornada[j.id] || {};
+
+  app.appendChild(el("div", "sec", esc(tituloJornada(j))));
+  const card = el("div", "card pad0");
+  const ids = Object.keys(pts).sort((a, b) => pts[b] - pts[a]);
+  ids.forEach(id => {
+    card.appendChild(el("div", "rk", `
+      <div class="who"><b>${esc(nombre(id))}</b></div>
+      <div class="big">${pts[id]}<em>juegos</em></div>`));
+  });
+  app.appendChild(card);
+
+  if (j.partidos && j.partidos.length) {
+    app.appendChild(el("div", "sec", "Partidos"));
+    const pc = el("div", "card pad0");
+    j.partidos.forEach((p, i) => {
+      const setsA = p.sets.filter(s => s[0] > s[1]).length;
+      const setsB = p.sets.length - setsA;
+      const ganaA = setsA > setsB;
+      const block = el("div", "partido");
+      block.appendChild(el("div", "prow", `
+        <div class="names ${ganaA ? "" : "lose"}">${esc(nombrePareja(p.a))}${ganaA ? '<span class="win">GANA</span>' : ""}</div>
+        <div class="sets">${p.sets.map(s => `<span class="set ${s[0] > s[1] ? "w" : ""}">${s[0]}</span>`).join("")}</div>`));
+      block.appendChild(el("div", "prow", `
+        <div class="names ${ganaA ? "lose" : ""}">${esc(nombrePareja(p.b))}${ganaA ? "" : '<span class="win">GANA</span>'}</div>
+        <div class="sets">${p.sets.map(s => `<span class="set ${s[1] > s[0] ? "w" : ""}">${s[1]}</span>`).join("")}</div>`));
+      pc.appendChild(block);
+    });
+    app.appendChild(pc);
+  } else {
+    app.appendChild(el("div", "note", "De esta jornada solo quedaron los totales en el papel, sin el detalle de los partidos."));
+  }
+  if (j.nota) app.appendChild(el("div", "note", esc(j.nota)));
+}
+
+/* ---------- vista: jugadores ---------- */
+function vistaJugadores() {
+  marcarTab("jugadores");
+  const app = $("#app"); app.innerHTML = "";
+  app.appendChild(el("div", "sec", "Jugadores"));
+  const card = el("div", "card pad0");
+  S.datos.jugadores.forEach(j => {
+    const s = S.stats.porJugador[j.id] || {};
+    const row = el("a", "rk", `
+      <div class="who"><b>${esc(j.nombre)}</b>${j.tipo !== "fijo" ? '<span class="tag">INVITADO</span>' : ""}
+        <span>${s.partidos || 0} partidos · ${s.pf || 0} juegos a favor</span></div>
+      <div class="big">${n2(s.promPartido || 0)}<em>pts/partido</em></div>`);
+    row.href = "#/jugador/" + j.id;
+    card.appendChild(row);
+  });
+  app.appendChild(card);
+}
+
+/* ---------- vista: perfil ---------- */
+function vistaJugador(id) {
+  marcarTab("jugadores");
+  const app = $("#app"); app.innerHTML = "";
+  const j = jugador(id), s = S.stats.porJugador[id];
+  if (!s) { app.appendChild(el("div", "empty", "Sin datos de ese jugador.")); return; }
+
+  app.appendChild(el("div", "sec", esc(j.nombre) + (j.tipo !== "fijo" ? ' <span class="tag">INVITADO</span>' : "")));
+  const g = el("div", "grid");
+  g.appendChild(el("div", "stat", `<b>${n2(s.promPartido)}</b><span>Pts por partido</span>`));
+  g.appendChild(el("div", "stat", `<b>${n2(s.promSet)}</b><span>Pts por set</span>`));
+  g.appendChild(el("div", "stat", `<b>${s.pf}</b><span>A favor</span>`));
+  g.appendChild(el("div", "stat", `<b>${s.pc}</b><span>Contra</span>`));
+  g.appendChild(el("div", "stat", `<b class="${s.balance >= 0 ? "up" : "down"}">${s.balance > 0 ? "+" : ""}${s.balance}</b><span>Balance</span>`));
+  g.appendChild(el("div", "stat", `<b>${s.partidos}</b><span>Partidos</span>`));
+  app.appendChild(g);
+
+  // evolución
+  const serie = [];
+  jornadasOrden(S.datos.jornadas).forEach(jn => {
+    const pts = (S.stats.porJornada[jn.id] || {})[id];
+    if (pts != null) serie.push({ j: jn, pts });
+  });
+  if (serie.length) {
+    app.appendChild(el("div", "sec", "Evolución"));
+    const card = el("div", "card");
+    const max = Math.max(...serie.map(x => x.pts), 1);
+    const chart = el("div", "chart");
+    serie.forEach(x => {
+      const e = etiquetaJornada(x.j);
+      const lab = x.j.fecha ? e.d + " " + e.m : (x.j.corto || "s/f");
+      const h = Math.max(4, Math.round(x.pts / max * 100));
+      chart.appendChild(el("div", "bar", `<b>${x.pts}</b><i style="height:${h}%"></i><span>${lab}</span>`));
+    });
+    card.appendChild(chart);
+    app.appendChild(card);
+    const prom = serie.reduce((a, x) => a + x.pts, 0) / serie.length;
+    app.appendChild(el("p", "muted small", `Juegos ganados en cada jornada. Media: ${n2(prom)} por jornada. Las jornadas con más partidos suben solas, así que compara sobre todo el promedio por partido.`));
+  }
+
+  // partidos
+  const partidos = [];
+  S.datos.jornadas.forEach(jn => (jn.partidos || []).forEach(p => {
+    const enA = p.a.includes(id), enB = p.b.includes(id);
+    if (!enA && !enB) return;
+    const i = enA ? 0 : 1;
+    const rival = enA ? p.b : p.a;
+    const compa = (enA ? p.a : p.b).filter(x => x !== id)[0];
+    const pf = p.sets.reduce((a, x) => a + x[i], 0);
+    const pc = p.sets.reduce((a, x) => a + x[1 - i], 0);
+    const setsG = p.sets.filter(x => x[i] > x[1 - i]).length;
+    const setsVista = p.sets.map(x => i === 0 ? [x[0], x[1]] : [x[1], x[0]]);
+    partidos.push({ jn, compa, rival, pf, pc, gano: setsG * 2 > p.sets.length, sets: setsVista, i });
+  }));
+  if (partidos.length) {
+    app.appendChild(el("div", "sec", "Partidos"));
+    const card = el("div", "card pad0");
+    partidos.slice().reverse().forEach(x => {
+      const e = etiquetaJornada(x.jn);
+      card.appendChild(el("div", "partido", `
+        <div class="prow">
+          <div class="names">${esc(nombre(id))} y ${esc(nombre(x.compa))}</div>
+          <div class="big" style="font-size:15px">${x.pf}<em>${x.gano ? "ganado" : "perdido"}</em></div>
+        </div>
+        <div class="muted small" style="margin-top:3px">vs ${esc(nombrePareja(x.rival))}</div>
+        <div class="muted small" style="margin-top:2px">${e.d} ${e.m} · ${x.sets.map(s => s[0] + "-" + s[1]).join("  ")}</div>`));
+    });
+    app.appendChild(card);
+  }
+}
+
+/* ---------- API ---------- */
+async function cargarDatos() {
+  const api = (window.CONFIG && window.CONFIG.API_URL) || "";
+  if (api) {
+    try {
+      const r = await fetch(api + "?action=datos", { cache: "no-store" });
+      const j = await r.json();
+      if (j && j.ok && j.datos) return { datos: j.datos, origen: "hoja" };
+    } catch (e) { /* cae al archivo del repo */ }
+  }
+  try {
+    const r = await fetch("data.json?x=" + Date.now(), { cache: "no-store" });
+    const datos = await r.json();
+    return { datos, origen: "repo" };
+  } catch (e) {
+    return { datos: window.DATOS_SEED, origen: "repo" };
+  }
+}
+
+async function guardarJornada(pin, jornada) {
+  const api = (window.CONFIG && window.CONFIG.API_URL) || "";
+  if (!api) {
+    const local = JSON.parse(localStorage.getItem("padel_local") || "[]");
+    local.push(jornada);
+    localStorage.setItem("padel_local", JSON.stringify(local));
+    return { ok: true, local: true };
+  }
+  const r = await fetch(api, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "guardar", pin, jornada })
+  });
+  return await r.json();
+}
+
+/* ---------- modo Anotar ---------- */
+function abrirModal(html) {
+  const m = $("#modal");
+  m.innerHTML = `<div class="sheet">${html}</div>`;
+  m.hidden = false;
+  return m;
+}
+function cerrarModal() { const m = $("#modal"); m.hidden = true; m.innerHTML = ""; }
+
+function anotar() {
+  if (S.pin) return editorJornada();
+  const api = (window.CONFIG && window.CONFIG.API_URL) || "";
+  abrirModal(`
+    <h3>Modo Anotar</h3>
+    <p class="muted">Solo para cargar la jornada. Pide el PIN del grupo.</p>
+    ${api ? "" : '<div class="note">Sin API configurada todavía: lo que anotes se guarda solo en este teléfono. Cuando publiquemos la hoja, se guarda para todos.</div>'}
+    <label for="pin">PIN</label>
+    <input id="pin" type="tel" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••">
+    <button class="btn" id="pin-ok">Entrar</button>
+    <button class="btn alt" id="pin-cancel">Cancelar</button>`);
+  $("#pin-cancel").onclick = cerrarModal;
+  $("#pin").focus();
+  $("#pin-ok").onclick = async () => {
+    const v = $("#pin").value.trim();
+    if (!v) return;
+    if (!api) {
+      if (v === ((window.CONFIG && window.CONFIG.PIN_DEMO) || "1234")) { S.pin = v; cerrarModal(); editorJornada(); }
+      else toast("PIN incorrecto");
+      return;
+    }
+    const r = await guardarJornada(v, null).catch(() => null);
+    if (r && r.ok) { S.pin = v; cerrarModal(); editorJornada(); }
+    else toast((r && r.error) || "No se pudo validar el PIN");
+  };
+}
+
+function editorJornada() {
+  marcarTab("");
+  const app = $("#app"); app.innerHTML = "";
+  const iso = new Date().toISOString().slice(0, 10);
+  const sel = new Set(["manu", "jero", "edw", "juancho"]);
+  const draft = [];
+  let actual = { a: [], b: [] };
+  let sets = [[null, null], [null, null]];
+
+  app.appendChild(el("div", "sec", "Anotar jornada"));
+  const card = el("div", "card");
+  card.innerHTML = `
+    <label for="fecha">Fecha</label>
+    <input id="fecha" type="date" value="${iso}">
+    <label>¿Quiénes jugaron?</label>
+    <div class="chips" id="chips"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <input id="nuevo" placeholder="Agregar invitado" style="flex:1">
+      <button class="btn" id="add-inv" style="width:auto;margin:0;padding:11px 16px">+</button>
+    </div>`;
+  app.appendChild(card);
+
+  const cardP = el("div", "card");
+  cardP.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <b style="font-size:14px" id="num-p">Partido 1</b>
+      <span class="muted small">Toca un jugador para ubicarlo</span>
+    </div>
+    <div class="pairs" style="margin-top:12px">
+      <div class="pair"><h4>Pareja A</h4><div class="who2" id="pa">—</div><div class="games" id="ga"></div></div>
+      <div class="pair"><h4>Pareja B</h4><div class="who2" id="pb">—</div><div class="games" id="gb"></div></div>
+    </div>
+    <div class="chips" id="pool" style="margin-top:10px"></div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn alt" id="mas-set">+ Set</button>
+      <button class="btn" id="add-p">Agregar partido</button>
+    </div>`;
+  app.appendChild(cardP);
+
+  const cardL = el("div", "card pad0");
+  cardL.id = "lista";
+  app.appendChild(cardL);
+
+  const cardS = el("div", "card");
+  cardS.innerHTML = `<button class="btn" id="guardar">Guardar jornada</button>
+    <button class="btn alt" id="salir">Salir de Anotar</button>`;
+  app.appendChild(cardS);
+
+  function pintarChips() {
+    const c = $("#chips"); c.innerHTML = "";
+    S.datos.jugadores.forEach(j => {
+      const b = el("button", "chip" + (sel.has(j.id) ? " on" : ""), esc(j.nombre));
+      b.onclick = () => {
+        if (sel.has(j.id)) { sel.delete(j.id); actual.a = actual.a.filter(x => x !== j.id); actual.b = actual.b.filter(x => x !== j.id); }
+        else sel.add(j.id);
+        pintarChips(); pintarParejas();
+      };
+      c.appendChild(b);
+    });
+  }
+
+  function pintarJuegos() {
+    [["a", "#ga", 0], ["b", "#gb", 1]].forEach(([k, sel2, idx]) => {
+      const box = $(sel2); box.innerHTML = "";
+      sets.forEach((s, i) => {
+        const wrap = el("div", "g");
+        const inp = el("input");
+        inp.type = "tel"; inp.inputMode = "numeric"; inp.maxLength = 2;
+        inp.value = s[idx] == null ? "" : s[idx];
+        inp.setAttribute("aria-label", "juegos pareja " + k.toUpperCase() + " set " + (i + 1));
+        inp.oninput = () => { const v = parseInt(inp.value, 10); sets[i][idx] = isNaN(v) ? null : v; };
+        wrap.appendChild(inp);
+        wrap.appendChild(el("small", null, "set " + (i + 1)));
+        box.appendChild(wrap);
+      });
+    });
+  }
+
+  function pintarParejas() {
+    $("#pa").textContent = actual.a.map(nombre).join(" y ") || "—";
+    $("#pb").textContent = actual.b.map(nombre).join(" y ") || "—";
+    pintarJuegos();
+    const pool = $("#pool"); pool.innerHTML = "";
+    [...sel].forEach(id => {
+      const dentro = actual.a.includes(id) || actual.b.includes(id);
+      const b = el("button", "chip" + (dentro ? " on" : ""), esc(nombre(id)));
+      b.onclick = () => {
+        if (actual.a.includes(id)) { actual.a = actual.a.filter(x => x !== id); actual.b.push(id); }
+        else if (actual.b.includes(id)) { actual.b = actual.b.filter(x => x !== id); }
+        else if (actual.a.length < 2) actual.a.push(id);
+        else if (actual.b.length < 2) actual.b.push(id);
+        else toast("Ya hay dos parejas; quita a alguien primero");
+        pintarParejas();
+      };
+      pool.appendChild(b);
+    });
+  }
+
+  function pintarDraft() {
+    const c = $("#lista"); c.innerHTML = "";
+    if (!draft.length) { c.appendChild(el("div", "empty", "Todavía no hay partidos.")); return; }
+    draft.forEach((p, i) => {
+      const setsA = p.sets.filter(s => s[0] > s[1]).length;
+      const ganaA = setsA * 2 > p.sets.length;
+      const row = el("div", "partido", `
+        <div class="prow"><div class="names ${ganaA ? "" : "lose"}">${esc(nombrePareja(p.a))}</div>
+          <div class="sets">${p.sets.map(s => `<span class="set ${s[0] > s[1] ? "w" : ""}">${s[0]}</span>`).join("")}</div></div>
+        <div class="prow" style="margin-top:4px"><div class="names ${ganaA ? "lose" : ""}">${esc(nombrePareja(p.b))}</div>
+          <div class="sets">${p.sets.map(s => `<span class="set ${s[1] > s[0] ? "w" : ""}">${s[1]}</span>`).join("")}</div></div>
+        <button class="btn alt" style="margin-top:8px;padding:8px;font-size:12px">Quitar</button>`);
+      row.querySelector("button").onclick = () => { draft.splice(i, 1); pintarDraft(); $("#num-p").textContent = "Partido " + (draft.length + 1); };
+      c.appendChild(row);
+    });
+  }
+
+  $("#add-inv").onclick = () => {
+    const v = $("#nuevo").value.trim();
+    if (!v) return;
+    const id = v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+    if (!S.datos.jugadores.find(j => j.id === id)) S.datos.jugadores.push({ id, nombre: v, completo: v, tipo: "invitado" });
+    sel.add(id); $("#nuevo").value = ""; pintarChips(); pintarParejas();
+  };
+  $("#mas-set").onclick = () => { if (sets.length < 3) { sets.push([null, null]); pintarJuegos(); } };
+  $("#add-p").onclick = () => {
+    if (actual.a.length !== 2 || actual.b.length !== 2) return toast("Faltan jugadores en alguna pareja");
+    const usados = sets.filter(s => s[0] != null && s[1] != null);
+    if (usados.length < 2) return toast("Faltan los juegos de al menos dos sets");
+    draft.push({ a: actual.a.slice(), b: actual.b.slice(), sets: usados.map(s => [s[0], s[1]]) });
+    actual = { a: [], b: [] };
+    sets = [[null, null], [null, null]];
+    pintarDraft(); pintarParejas();
+    $("#num-p").textContent = "Partido " + (draft.length + 1);
+  };
+  $("#guardar").onclick = async () => {
+    if (!draft.length) return toast("Agrega al menos un partido");
+    const jornada = { fecha: $("#fecha").value || null, partidos: draft.slice() };
+    $("#guardar").disabled = true; $("#guardar").textContent = "Guardando…";
+    const r = await guardarJornada(S.pin, jornada).catch(() => null);
+    $("#guardar").disabled = false; $("#guardar").textContent = "Guardar jornada";
+    if (r && r.ok) {
+      if (r.local) {
+        toast("Guardado en este teléfono");
+        draft.length = 0; pintarDraft(); $("#num-p").textContent = "Partido 1";
+      } else {
+        toast("Jornada guardada");
+        if (r.datos) { S.datos = r.datos; S.stats = calcular(S.datos); }
+        location.hash = "#/jornadas"; return;
+      }
+    } else toast((r && r.error) || "No se pudo guardar");
+  };
+  $("#salir").onclick = () => { S.pin = null; location.hash = "#/ranking"; };
+
+  pintarChips(); pintarDraft(); pintarParejas();
+}
+
+/* ---------- router ---------- */
+function ruta() {
+  const h = location.hash || "#/ranking";
+  const [, v, id] = h.split("/");
+  if (v === "jornadas") vistaJornadas();
+  else if (v === "jornada") vistaJornada(id);
+  else if (v === "jugadores") vistaJugadores();
+  else if (v === "jugador") vistaJugador(id);
+  else vistaRanking();
+}
+async function init() {
+  $("#btn-anotar").onclick = anotar;
+  window.addEventListener("hashchange", ruta);
+  const { datos, origen } = await cargarDatos();
+  S.datos = datos;
+  S.stats = calcular(datos);
+  const nJ = datos.jornadas.length;
+  setSub(`${nJ} jornadas · ${origen === "hoja" ? "en línea" : "histórico del papel"}`);
+  ruta();
+}
+init();
