@@ -623,6 +623,28 @@ function animar(root) {
   });
 }
 
+
+function pintarFalta() {
+  const card = document.querySelector("#app .card.pad0");
+  if (!card) return;
+  const filas = [...card.querySelectorAll(".rk")].map(r => {
+    const nb = r.querySelector(".who b");
+    const big = r.querySelector(".big");
+    const m = big ? (big.textContent.match(/[0-9]+\.[0-9]+/) || [])[0] : null;
+    return { big, nombre: nb ? nb.textContent.trim() : "", val: m ? parseFloat(m) : NaN };
+  }).filter(x => x.big && !isNaN(x.val));
+  filas.forEach((x, i) => {
+    if (i === 0 || x.big.querySelector(".falta")) return;
+    const prev = filas[i - 1];
+    const d = prev.val - x.val;
+    if (!(d > 0)) return;
+    const it = document.createElement("i");
+    it.className = "falta";
+    it.textContent = "a " + d.toFixed(2) + " de " + prev.nombre;
+    x.big.appendChild(it);
+  });
+}
+
 /* ---------- vista: cruces sugeridos ---------- */
 function prom(id) {
   const s = S.stats.porJugador[id];
@@ -768,6 +790,8 @@ function ruta() {
   else if (v === "cruces") vistaCruces();
   else vistaRanking();
   animar($("#app"));
+  pintarFalta();
+  setTimeout(pintarFalta, 650);
 }
 async function init() {
   $("#btn-anotar").onclick = anotar;
