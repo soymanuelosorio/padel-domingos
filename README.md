@@ -36,11 +36,16 @@ Para conectar la API: publicar `apps-script/Code.gs` como Web App y poner la URL
 
 ### Publicar el Apps Script
 
-1. Crear una hoja de Google nueva.
-2. Extensiones → Apps Script y pegar `apps-script/Code.gs`.
-3. Ejecutar `inicializar` una vez (crea las hojas `jugadores`, `jornadas` y `bloques`).
-4. Configuración del proyecto → Propiedades del script → agregar `PIN` con el PIN del grupo.
-5. Implementar → Nueva implementación → Aplicación web. Ejecutar como *yo*, acceso *cualquier persona*.
-6. Copiar la URL `/exec` y pegarla en `API_URL` de `config.js`.
+La hoja ya está creada: https://docs.google.com/spreadsheets/d/1dd4YT_isclwHbwAG9CoWGULsk5pAcKzI7upCyiQ8G6g/edit
+(hojas `jugadores`, `jornadas` y `bloques`, con el histórico ya cargado).
 
-Las jornadas nuevas se cargan desde el teléfono, sin tocar el repositorio.
+1. Abrir https://script.google.com → **Nuevo proyecto**.
+2. Pegar el contenido de `apps-script/Code.gs` y guardar.
+3. **Configuración del proyecto → Propiedades del script**, agregar:
+   - `SHEET_ID` = `1dd4YT_isclwHbwAG9CoWGULsk5pAcKzI7upCyiQ8G6g`
+   - `PIN` = el PIN del grupo (lo eligen ustedes; no va en el repo)
+4. Ejecutar la función `inicializar` una vez y autorizar los permisos.
+5. **Implementar → Nueva implementación → Aplicación web**. Ejecutar como *yo*, acceso *cualquier persona*. Copiar la URL que termina en `/exec`.
+6. Pegar esa URL en `API_URL` de `config.js` y subir el cambio.
+
+Mientras `API_URL` esté vacío, la app funciona en solo lectura y lo que se anote en **Anotar** queda guardado solo en ese teléfono (la app lo avisa en pantalla).
