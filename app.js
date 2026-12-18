@@ -1,4 +1,4 @@
-/* Pádel domingos — app estática, sin dependencias */
+/* Padel Pitukos — app estática, sin dependencias */
 const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const MESL = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const $ = (s, r) => (r || document).querySelector(s);
@@ -209,6 +209,25 @@ function vistaJornada(id) {
     app.appendChild(el("div", "note", "De esta jornada solo quedaron los totales en el papel, sin el detalle de los partidos."));
   }
   if (j.nota) app.appendChild(el("div", "note", esc(j.nota)));
+
+  const acc = el("div", "acciones");
+  const bDel = el("button", "btn alt peligro", "Borrar esta jornada");
+  bDel.onclick = async () => {
+    if (!confirm("¿Borrar la jornada del " + fechaLarga(j.fecha) + "? No se puede deshacer.")) return;
+    bDel.disabled = true; bDel.textContent = "Borrando…";
+    const r = await borrarJornadaRemota(j.id).catch(() => null);
+    if (r && r.ok) {
+      if (r.datos) { S.datos = r.datos; S.stats = calcular(S.datos); }
+      else { S.datos.jornadas = S.datos.jornadas.filter(x => x.id !== j.id); S.stats = calcular(S.datos); }
+      toast("Jornada borrada");
+      location.hash = "#/jornadas";
+    } else {
+      bDel.disabled = false; bDel.textContent = "Borrar esta jornada";
+      toast((r && r.error) || "No se pudo borrar");
+    }
+  };
+  acc.appendChild(bDel);
+  app.appendChild(acc);
 }
 
 /* ---------- vista: jugadores ---------- */
@@ -319,7 +338,7 @@ async function cargarDatos() {
   }
 }
 
-async function guardarJornada(pin, jornada) {
+async function guardarJornada(jornada) {
   const api = (window.CONFIG && window.CONFIG.API_URL) || "";
   if (!api) {
     const local = JSON.parse(localStorage.getItem("padel_local") || "[]");
@@ -330,7 +349,7 @@ async function guardarJornada(pin, jornada) {
   const r = await fetch(api, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ action: "guardar", pin, jornada })
+    body: JSON.stringify({ action: "guardar", jornada })
   });
   return await r.json();
 }
@@ -345,30 +364,22 @@ function abrirModal(html) {
 function cerrarModal() { const m = $("#modal"); m.hidden = true; m.innerHTML = ""; }
 
 function anotar() {
-  if (S.pin) return editorJornada();
+  editorJornada();
+}
+
+async function borrarJornadaRemota(id) {
   const api = (window.CONFIG && window.CONFIG.API_URL) || "";
-  abrirModal(`
-    <h3>Modo Anotar</h3>
-    <p class="muted">Solo para cargar la jornada. Pide el PIN del grupo.</p>
-    ${api ? "" : '<div class="note">Sin API configurada todavía: lo que anotes se guarda solo en este teléfono. Cuando publiquemos la hoja, se guarda para todos.</div>'}
-    <label for="pin">PIN</label>
-    <input id="pin" type="tel" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••">
-    <button class="btn" id="pin-ok">Entrar</button>
-    <button class="btn alt" id="pin-cancel">Cancelar</button>`);
-  $("#pin-cancel").onclick = cerrarModal;
-  $("#pin").focus();
-  $("#pin-ok").onclick = async () => {
-    const v = $("#pin").value.trim();
-    if (!v) return;
-    if (!api) {
-      if (v === ((window.CONFIG && window.CONFIG.PIN_DEMO) || "1234")) { S.pin = v; cerrarModal(); editorJornada(); }
-      else toast("PIN incorrecto");
-      return;
-    }
-    const r = await guardarJornada(v, null).catch(() => null);
-    if (r && r.ok) { S.pin = v; cerrarModal(); editorJornada(); }
-    else toast((r && r.error) || "No se pudo validar el PIN");
-  };
+  if (!api) {
+    const local = JSON.parse(localStorage.getItem("padel_local") || "[]");
+    localStorage.setItem("padel_local", JSON.stringify(local.filter(x => x.id !== id)));
+    return { ok: true, local: true };
+  }
+  const r = await fetch(api, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "borrar", id })
+  });
+  return await r.json();
 }
 
 function editorJornada() {
@@ -508,7 +519,7 @@ function editorJornada() {
     if (!draft.length) return toast("Agrega al menos un partido");
     const jornada = { fecha: $("#fecha").value || null, partidos: draft.slice() };
     $("#guardar").disabled = true; $("#guardar").textContent = "Guardando…";
-    const r = await guardarJornada(S.pin, jornada).catch(() => null);
+    const r = await guardarJornada(jornada).catch(() => null);
     $("#guardar").disabled = false; $("#guardar").textContent = "Guardar jornada";
     if (r && r.ok) {
       if (r.local) {
