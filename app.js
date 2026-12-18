@@ -109,12 +109,14 @@ function vistaRanking() {
   fijos.forEach((j, i) => {
     const s = st[j.id];
     const bal = s.balance >= 0 ? "up" : "down";
+    const arriba = i > 0 ? st[fijos[i - 1].id].promPartido : null;
+    const falta = arriba == null ? "" : `<i class="falta">a ${n2(arriba - s.promPartido)} de ${esc(fijos[i - 1].nombre)}</i>`;
     card.appendChild(el("a", "rk", `
       <div class="pos">${i + 1}</div>
       <div class="who"><b>${esc(j.nombre)}</b>
         <span>${s.pf} a favor · ${s.pc} contra · <b class="${bal}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span>
       </div>
-      <div class="big">${n2(s.promPartido)}<em>pts/partido</em></div>`));
+      <div class="big">${n2(s.promPartido)}<em>pts/partido</em>${falta}</div>`));
     card.lastChild.href = "#/jugador/" + j.id;
   });
   app.appendChild(card);
