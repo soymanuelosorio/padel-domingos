@@ -486,11 +486,13 @@ function editorJornada(pre) {
     draft.forEach((p, i) => {
       const setsA = p.sets.filter(s => s[0] > s[1]).length;
       const ganaA = setsA * 2 > p.sets.length;
+      const conJuegos = p.sets.some(s => s[0] != null || s[1] != null);
+      const vSet = (v) => (v == null ? "–" : v);
       const row = el("div", "partido", `
         <div class="prow"><div class="names ${ganaA ? "" : "lose"}">${esc(nombrePareja(p.a))}</div>
-          <div class="sets">${p.sets.map(s => `<span class="set ${s[0] > s[1] ? "w" : ""}">${s[0]}</span>`).join("")}</div></div>
+          <div class="sets">${conJuegos ? p.sets.map(s => `<span class="set ${s[0] > s[1] ? "w" : ""}">${vSet(s[0])}</span>`).join("") : '<span class="muted small">sin juegos</span>'}</div></div>
         <div class="prow" style="margin-top:4px"><div class="names ${ganaA ? "lose" : ""}">${esc(nombrePareja(p.b))}</div>
-          <div class="sets">${p.sets.map(s => `<span class="set ${s[1] > s[0] ? "w" : ""}">${s[1]}</span>`).join("")}</div></div>
+          <div class="sets">${conJuegos ? p.sets.map(s => `<span class="set ${s[1] > s[0] ? "w" : ""}">${vSet(s[1])}</span>`).join("") : ""}</div></div>
         <button class="btn alt" style="margin-top:8px;padding:8px;font-size:12px">Quitar</button>`);
       row.querySelector("button").onclick = () => { draft.splice(i, 1); pintarDraft(); $("#num-p").textContent = "Partido " + (draft.length + 1); };
       c.appendChild(row);
