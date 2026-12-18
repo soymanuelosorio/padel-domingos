@@ -382,12 +382,12 @@ async function borrarJornadaRemota(id) {
   return await r.json();
 }
 
-function editorJornada() {
+function editorJornada(pre) {
   marcarTab("");
   const app = $("#app"); app.innerHTML = "";
   const iso = new Date().toISOString().slice(0, 10);
-  const sel = new Set(["manu", "jero", "edw", "juancho"]);
-  const draft = [];
+  const sel = new Set(pre && pre.ids ? pre.ids : ["manu", "jero", "edw", "juancho"]);
+  const draft = pre && pre.partidos ? pre.partidos.map(p => ({ a: p.a.slice(), b: p.b.slice(), sets: [[null, null], [null, null]] })) : [];
   let actual = { a: [], b: [] };
   let sets = [[null, null], [null, null]];
 
@@ -395,7 +395,7 @@ function editorJornada() {
   const card = el("div", "card");
   card.innerHTML = `
     <label for="fecha">Fecha</label>
-    <input id="fecha" type="date" value="${iso}">
+    <input id="fecha" type="date" value="${(pre && pre.fecha) || iso}">
     <label>¿Quiénes jugaron?</label>
     <div class="chips" id="chips"></div>
     <div style="display:flex;gap:8px;margin-top:10px">
@@ -532,9 +532,129 @@ function editorJornada() {
       }
     } else toast((r && r.error) || "No se pudo guardar");
   };
-  $("#salir").onclick = () => { S.pin = null; location.hash = "#/ranking"; };
+  $("#salir").onclick = () => { location.hash = "#/ranking"; };
 
   pintarChips(); pintarDraft(); pintarParejas();
+}
+
+/* ---------- vista: cruces sugeridos ---------- */
+function prom(id) {
+  const s = S.stats.porJugador[id];
+  return s && s.partidos ? s.promPartido : 0;
+}
+function fuerzaPareja(p) { return (prom(p[0]) + prom(p[1])) / 2; }
+
+function todosLosCruces(ids) {
+  const out = [];
+  if (ids.length === 4) {
+    const [a, b, c, d] = ids;
+    out.push({ a: [a, b], b: [c, d] });
+    out.push({ a: [a, c], b: [b, d] });
+    out.push({ a: [a, d], b: [b, c] });
+  } else if (ids.length === 5) {
+    for (let r = 0; r < 3; r++) {
+      const descansa = ids[r];
+      const o = ids.filter(x => x !== descansa);
+      out.push({ a: [o[0], o[1]], b: [o[2], o[3]], descansa });
+    }
+  } else {
+    for (let r = 0; r < 3; r++) {
+      const g = [0, 1, 2, 3].map(k => ids[(r * 2 + k) % ids.length]);
+      const descansan = ids.filter(x => g.indexOf(x) < 0);
+      out.push({ a: [g[0], g[1]], b: [g[2], g[3]], descansan });
+    }
+  }
+  return out;
+}
+
+function conDiferencia(c) {
+  const fa = fuerzaPareja(c.a), fb = fuerzaPareja(c.b);
+  return Object.assign({}, c, { fa, fb, dif: Math.abs(fa - fb) });
+}
+
+function textoDiferencia(c) {
+  if (c.dif < 0.75) return "parejo";
+  const fav = c.fa > c.fb ? c.a : c.b;
+  return "favorito " + nombrePareja(fav) + " por " + n2(c.dif) + " juegos";
+}
+
+function vistaCruces() {
+  marcarTab("cruces");
+  const app = $("#app"); app.innerHTML = "";
+  const sel = new Set(S.datos.jugadores.filter(j => j.tipo === "fijo").map(j => j.id));
+  let orden = [];
+
+  app.appendChild(el("div", "sec", "Cruces del domingo"));
+  const card = el("div", "card");
+  card.innerHTML = `<label>¿Quiénes vinieron?</label><div class="chips" id="cc"></div>
+    <p class="muted small" style="margin:10px 0 0">Con 4 salen los tres cruces de la rotación completa. Con 5, uno descansa en cada partido.</p>`;
+  app.appendChild(card);
+
+  const cont = el("div", "card pad0");
+  app.appendChild(cont);
+  const pie = el("div", "card");
+  pie.innerHTML = `<button class="btn" id="usar">Anotar con estos cruces</button>`;
+  app.appendChild(pie);
+
+  function pintarChips() {
+    const c = $("#cc"); c.innerHTML = "";
+    S.datos.jugadores.forEach(j => {
+      const b = el("button", "chip" + (sel.has(j.id) ? " on" : ""), esc(j.nombre));
+      b.onclick = () => {
+        if (sel.has(j.id)) sel.delete(j.id); else sel.add(j.id);
+        pintarChips(); recomputar();
+      };
+      c.appendChild(b);
+    });
+  }
+
+  function idsSel() { return S.datos.jugadores.map(j => j.id).filter(id => sel.has(id)); }
+
+  function pintar() {
+    cont.innerHTML = "";
+    if (!orden.length) return;
+    const peor = orden[0], mejor = orden[orden.length - 1];
+    cont.appendChild(el("div", "note", `Arranca el cruce más desigual (${n2(peor.dif)} juegos de diferencia) y cierra el más parejo (${n2(mejor.dif)}).`));
+    orden.forEach((c, i) => {
+      const row = el("div", "cruce");
+      const body = el("div", "cru-body");
+      body.innerHTML = `<div class="cru-num">Partido ${i + 1}</div>
+        <div class="cru-par"><b>${esc(nombrePareja(c.a))}</b><span>${n2(c.fa)}</span></div>
+        <div class="cru-par"><b>${esc(nombrePareja(c.b))}</b><span>${n2(c.fb)}</span></div>
+        ${c.descansa ? `<div class="cru-rest">Descansa ${esc(nombre(c.descansa))}</div>` : ""}
+        ${c.descansan ? `<div class="cru-rest">Descansan ${esc(c.descansan.map(nombre).join(" y "))}</div>` : ""}
+        <div class="cru-mot">${esc(textoDiferencia(c))}</div>`;
+      const fl = el("div", "cru-flechas");
+      const up = el("button", "mini", "↑"); up.setAttribute("aria-label", "Subir partido " + (i + 1));
+      const dn = el("button", "mini", "↓"); dn.setAttribute("aria-label", "Bajar partido " + (i + 1));
+      up.onclick = () => { if (i > 0) { const t = orden[i - 1]; orden[i - 1] = orden[i]; orden[i] = t; pintar(); } };
+      dn.onclick = () => { if (i < orden.length - 1) { const t = orden[i + 1]; orden[i + 1] = orden[i]; orden[i] = t; pintar(); } };
+      fl.appendChild(up); fl.appendChild(dn);
+      row.appendChild(body); row.appendChild(fl);
+      cont.appendChild(row);
+    });
+  }
+
+  function recomputar() {
+    const ids = idsSel();
+    if (ids.length < 4 || ids.length > 6) {
+      orden = [];
+      cont.innerHTML = "";
+      cont.appendChild(el("div", "empty", ids.length < 4 ? "Elige al menos 4 jugadores." : "Con más de 6 no armo cruces."));
+      return;
+    }
+    orden = todosLosCruces(ids).map(conDiferencia).sort((x, y) => y.dif - x.dif);
+    pintar();
+  }
+
+  $("#usar").onclick = () => {
+    const ids = idsSel();
+    if (!orden.length) return toast("Elige 4 o 5 jugadores");
+    editorJornada({ ids, partidos: orden.map(c => ({ a: c.a, b: c.b })) });
+  };
+
+  pintarChips();
+  recomputar();
 }
 
 /* ---------- router ---------- */
@@ -545,6 +665,7 @@ function ruta() {
   else if (v === "jornada") vistaJornada(id);
   else if (v === "jugadores") vistaJugadores();
   else if (v === "jugador") vistaJugador(id);
+  else if (v === "cruces") vistaCruces();
   else vistaRanking();
 }
 async function init() {
