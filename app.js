@@ -120,7 +120,7 @@ function vistaRanking() {
     card.lastChild.href = "#/jugador/" + j.id;
   });
   app.appendChild(card);
-  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. La línea de cada jugador dice cuántos juegos por partido le faltan para alcanzar al que tiene justo arriba. Toca un jugador para ver su perfil."));
+  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. La distancia está en juegos: se compara a los dos con los mismos partidos (los del que menos jugó) y se redondea a juegos enteros. Toca un jugador para ver su perfil."));
 
   if (invitados.length) {
     app.appendChild(el("div", "sec", "Invitados"));
@@ -627,21 +627,23 @@ function animar(root) {
 function pintarFalta() {
   const card = document.querySelector("#app .card.pad0");
   if (!card) return;
-  const filas = [...card.querySelectorAll(".rk")].map(r => {
+  const datos = [...card.querySelectorAll(".rk")].map(r => {
     const nb = r.querySelector(".who b");
-    const big = r.querySelector(".big");
-    const m = big ? (big.textContent.match(/[0-9]+\.[0-9]+/) || [])[0] : null;
-    return { big, who: r.querySelector(".who"), nombre: nb ? nb.textContent.trim() : "", val: m ? parseFloat(m) : NaN };
-  }).filter(x => x.big && !isNaN(x.val));
-  filas.forEach((x, i) => {
-    if (i === 0 || !x.who || x.who.querySelector(".falta")) return;
-    const prev = filas[i - 1];
-    const d = prev.val - x.val;
-    if (!(d > 0)) return;
+    const id = (r.getAttribute("href") || "").split("/").pop();
+    return { r, id, nombre: nb ? nb.textContent.trim() : "", s: (S.stats.porJugador || {})[id] };
+  }).filter(x => x.s && x.s.partidos);
+  datos.forEach((x, i) => {
+    if (i === 0) return;
+    const who = x.r.querySelector(".who");
+    if (!who || who.querySelector(".falta")) return;
+    const prev = datos[i - 1];
+    const n = Math.min(prev.s.partidos, x.s.partidos);
+    const dif = Math.round((prev.s.promPartido - x.s.promPartido) * n);
+    if (!(dif > 0)) return;
     const it = document.createElement("i");
     it.className = "falta";
-    it.textContent = d.toFixed(2) + " juegos/partido para alcanzar a " + prev.nombre;
-    x.who.appendChild(it);
+    it.textContent = "a " + dif + (dif === 1 ? " juego" : " juegos") + " de " + prev.nombre;
+    who.appendChild(it);
   });
 }
 
