@@ -426,7 +426,8 @@ function editorJornada(pre) {
   app.appendChild(cardL);
 
   const cardS = el("div", "card");
-  cardS.innerHTML = `<button class="btn" id="guardar">Guardar jornada</button>
+  cardS.innerHTML = `<div id="estado" class="estado" hidden></div>
+    <button class="btn" id="guardar">Guardar jornada</button>
     <button class="btn alt" id="salir">Salir de Anotar</button>`;
   app.appendChild(cardS);
 
@@ -530,6 +531,8 @@ function editorJornada(pre) {
   $("#guardar").onclick = async () => {
     if (!draft.length) return toast("Agrega al menos un partido");
     const jornada = { fecha: $("#fecha").value || null, partidos: draft.slice() };
+    const est = $("#estado");
+    if (est) { est.className = "estado"; est.textContent = "Guardando…"; }
     $("#guardar").disabled = true; $("#guardar").textContent = "Guardando…";
     const r = await guardarJornada(jornada).catch(() => null);
     $("#guardar").disabled = false; $("#guardar").textContent = "Guardar jornada";
@@ -538,15 +541,84 @@ function editorJornada(pre) {
         toast("Guardado en este teléfono");
         draft.length = 0; pintarDraft(); $("#num-p").textContent = "Partido 1";
       } else {
+        if (est) { est.className = "estado ok"; est.textContent = "Guardado ✓"; }
+        confeti();
         toast("Jornada guardada");
         if (r.datos) { S.datos = r.datos; S.stats = calcular(S.datos); }
-        location.hash = "#/jornadas"; return;
+        setTimeout(() => { location.hash = "#/jornadas"; }, 900); return;
       }
-    } else toast((r && r.error) || "No se pudo guardar");
+    } else {
+      const msg = (r && r.error) || "No se pudo guardar. Revisa la conexión e intenta otra vez.";
+      if (est) { est.className = "estado error"; est.textContent = msg; }
+      toast(msg);
+    }
   };
   $("#salir").onclick = () => { location.hash = "#/ranking"; };
 
   pintarChips(); pintarDraft(); pintarParejas();
+}
+
+
+/* ---------- microinteracciones ---------- */
+function sinMovimiento() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function esqueleto() {
+  $("#app").innerHTML = `<div class="skel">
+    <div class="sk w60"></div><div class="sk card-sk"></div><div class="sk card-sk"></div><div class="sk card-sk"></div></div>`;
+}
+
+function confeti() {
+  if (sinMovimiento()) return;
+  const box = el("div", "confeti");
+  const col = ["#0f3d2e", "#c9a25a", "#7ac943", "#f2f7f4"];
+  for (let i = 0; i < 26; i++) {
+    const s = el("span");
+    s.style.left = (Math.random() * 100) + "%";
+    s.style.background = col[i % col.length];
+    s.style.animationDelay = (Math.random() * 0.3) + "s";
+    s.style.transform = "rotate(" + Math.round(Math.random() * 360) + "deg)";
+    box.appendChild(s);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1700);
+}
+
+function animar(root) {
+  if (sinMovimiento()) return;
+  root.querySelectorAll(".big").forEach(n => {
+    const em = n.querySelector("em");
+    const txt = (em ? n.textContent.replace(em.textContent, "") : n.textContent).trim();
+    const val = parseFloat(txt.replace(",", "."));
+    if (isNaN(val)) return;
+    const suf = em ? em.outerHTML : "";
+    const t0 = performance.now(), dur = 520;
+    const paso = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      n.innerHTML = n2(val * e) + suf;
+      if (k < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  });
+  root.querySelectorAll(".stat b").forEach(n => {
+    const raw = n.textContent.trim(), val = parseInt(raw.replace(/[^0-9-]/g, ""), 10);
+    if (isNaN(val) || raw.length > 6) return;
+    const pre = raw.startsWith("+") ? "+" : "";
+    const cls = n.className;
+    const t0 = performance.now(), dur = 480;
+    const paso = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      n.textContent = pre + Math.round(val * e);
+      if (k < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  });
+  root.querySelectorAll(".bar i").forEach(i => {
+    const h = i.style.height || "0%";
+    i.style.height = "0%";
+    requestAnimationFrame(() => { i.style.height = h; });
+  });
 }
 
 /* ---------- vista: cruces sugeridos ---------- */
@@ -685,16 +757,20 @@ function vistaCruces() {
 function ruta() {
   const h = location.hash || "#/ranking";
   const [, v, id] = h.split("/");
+  const app = $("#app");
+  if (app) { app.classList.remove("in"); void app.offsetWidth; app.classList.add("in"); }
   if (v === "jornadas") vistaJornadas();
   else if (v === "jornada") vistaJornada(id);
   else if (v === "jugadores") vistaJugadores();
   else if (v === "jugador") vistaJugador(id);
   else if (v === "cruces") vistaCruces();
   else vistaRanking();
+  animar($("#app"));
 }
 async function init() {
   $("#btn-anotar").onclick = anotar;
   window.addEventListener("hashchange", ruta);
+  esqueleto();
   const { datos, origen } = await cargarDatos();
   S.datos = datos;
   S.stats = calcular(datos);
