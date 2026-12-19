@@ -113,7 +113,7 @@ function vistaRanking() {
     const falta = arriba == null ? "" : `<i class="falta">a ${n2(arriba - s.promPartido)} de ${esc(fijos[i - 1].nombre)}</i>`;
     card.appendChild(el("a", "rk", `
       <div class="pos">${i + 1}</div>
-      <div class="who"><span class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></span>
+      <div class="who"><div class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></div>
         <span>${s.pf} a favor · ${s.pc} contra · <b class="${bal}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span>
       </div>
       <div class="big">${n2(s.promPartido)}<em>juegos/partido</em>${falta}</div>`));
@@ -133,7 +133,7 @@ function vistaRanking() {
       const s = st[j.id];
       c2.appendChild(el("a", "rk", `
         <div class="pos">${i + 1}</div>
-        <div class="who"><span class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></span><span class="tag">INVITADO</span>
+        <div class="who"><div class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></div><span class="tag">INVITADO</span>
           <span>${s.pf} a favor · ${s.pc} contra · ${s.partidos} partidos</span></div>
         <div class="big">${n2(s.promPartido)}<em>juegos/partido</em></div>`));
       c2.lastChild.href = "#/jugador/" + j.id;
@@ -190,7 +190,7 @@ function vistaJornada(id) {
   const ids = Object.keys(pts).sort((a, b) => pts[b] - pts[a]);
   ids.forEach(id => {
     card.appendChild(el("div", "rk", `
-      <div class="who"><span class="nom-row">${avatarHTML(id)}<b>${esc(nombre(id))}</b></span></div>
+      <div class="who"><div class="nom-row">${avatarHTML(id)}<b>${esc(nombre(id))}</b></div></div>
       <div class="big">${pts[id]}<em>juegos</em></div>`));
   });
   app.appendChild(card);
@@ -270,7 +270,7 @@ function vistaJugador(id) {
   if (j.lado) datosFicha.push("lado " + j.lado);
   if (j.categoria) datosFicha.push(j.categoria);
   ficha.innerHTML = `<div class="ficha-top">${avatarHTML(j.id, "av av-lg")}
-    <div><b class="ficha-nom">${esc(j.completo || j.nombre)}</b>
+    <div><b class="ficha-nom">${esc(j.nombre)}</b>
       <span class="muted small">${datosFicha.length ? esc(datosFicha.join(" · ")) : "Sin ficha todavía"}</span></div></div>
     <button class="btn alt" id="editar-ficha" style="margin-top:12px">Editar ficha</button>`;
   app.appendChild(ficha);
@@ -586,6 +586,28 @@ function colorDe(id) {
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
   return AV_COL[h % AV_COL.length];
 }
+function comprimirFoto(file, lado) {
+  return new Promise((ok, mal) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const min = Math.min(img.width, img.height);
+        const sx = (img.width - min) / 2, sy = (img.height - min) / 2;
+        const c = document.createElement("canvas");
+        c.width = lado; c.height = lado;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, sx, sy, min, min, 0, 0, lado, lado);
+        ok(c.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => mal(new Error("No pude leer la imagen"));
+      img.src = fr.result;
+    };
+    fr.onerror = () => mal(new Error("No pude leer el archivo"));
+    fr.readAsDataURL(file);
+  });
+}
+
 function avatarHTML(id, cls) {
   const j = jugador(id);
   const c = cls || "av";
@@ -847,7 +869,7 @@ function vistaMiPerfil(id) {
   function pintarForm() {
     const j = jugador(quien);
     card.innerHTML = `<div class="ficha-top">${avatarHTML(j.id, "av av-lg")}
-      <div><b class="ficha-nom">${esc(j.completo || j.nombre)}</b>
+      <div><b class="ficha-nom">${esc(j.nombre)}</b>
         <span class="muted small">Estás editando la ficha de ${esc(j.nombre)}</span></div></div>
       <label for="altura">Altura (cm)</label><input id="altura" type="tel" inputmode="numeric" value="${j.altura || ""}" placeholder="178">
       <label for="peso">Peso (kg)</label><input id="peso" type="tel" inputmode="numeric" value="${j.peso || ""}" placeholder="78">
@@ -859,14 +881,40 @@ function vistaMiPerfil(id) {
         <option value="indiferente"${j.lado === "indiferente" ? " selected" : ""}>Indiferente</option>
       </select>
       <label for="categoria">Categoría</label><input id="categoria" type="text" value="${esc(j.categoria || "")}" placeholder="4ª">
+      <label>Foto</label>
+      <div class="foto-row">
+        <span id="foto-prev">${avatarHTML(j.id, "av av-lg")}</span>
+        <div class="foto-btns">
+          <input id="foto-file" type="file" accept="image/*" hidden>
+          <button class="btn alt" id="foto-btn" type="button">Elegir foto</button>
+          <button class="btn alt" id="foto-quitar" type="button" ${j.foto ? "" : "hidden"}>Quitar foto</button>
+        </div>
+      </div>
       <div id="estado" class="estado" hidden></div>
       <button class="btn" id="guardar-ficha">Guardar ficha</button>`;
+    let fotoNueva = null;
+    $("#foto-btn").onclick = () => $("#foto-file").click();
+    $("#foto-file").onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try {
+        fotoNueva = await comprimirFoto(f, 96);
+        $("#foto-prev").innerHTML = `<img class="av av-lg" src="${fotoNueva}" alt="Vista previa">`;
+        $("#foto-quitar").hidden = false;
+      } catch (err) { toast("No pude leer esa imagen"); }
+    };
+    $("#foto-quitar").onclick = () => {
+      fotoNueva = "";
+      $("#foto-prev").innerHTML = avatarHTML(quien, "av av-lg");
+      $("#foto-quitar").hidden = true;
+    };
     $("#guardar-ficha").onclick = async () => {
       const est = $("#estado");
       const perfil = {
         altura: $("#altura").value.trim(), peso: $("#peso").value.trim(),
         lado: $("#lado").value, categoria: $("#categoria").value.trim()
       };
+      if (fotoNueva !== null) perfil.foto = fotoNueva;
       est.hidden = false; est.className = "estado"; est.textContent = "Guardando…";
       const r = await guardarPerfilRemoto(quien, perfil).catch(() => null);
       if (r && r.ok) {
