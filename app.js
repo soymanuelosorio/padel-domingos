@@ -120,7 +120,7 @@ function vistaRanking() {
     card.lastChild.href = "#/jugador/" + j.id;
   });
   app.appendChild(card);
-  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40, y cuatro juegos son un set. Un promedio de 8.39 son casi dos sets largos por partido. La distancia está en juegos: se compara a los dos con los mismos partidos (los del que menos jugó) y se redondea a juegos enteros. Toca un jugador para ver su perfil."));
+  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40, y cuatro juegos son un set. Un promedio de 8.39 son casi dos sets largos por partido. La distancia está en sets: se compara a los dos con los mismos partidos (los del que menos jugó) y la diferencia de juegos se divide por 4, que son los juegos de un set. Toca un jugador para ver su perfil."));
 
   if (invitados.length) {
     app.appendChild(el("div", "sec", "Invitados"));
@@ -624,6 +624,13 @@ function animar(root) {
 }
 
 
+function setsTxt(v) {
+  if (v <= 0.5) return "medio set";
+  const ent = Math.floor(v), frac = v - ent;
+  if (frac >= 0.5) return ent + " sets y medio";
+  return ent + (ent === 1 ? " set" : " sets");
+}
+
 function pintarFalta() {
   const card = document.querySelector("#app .card.pad0");
   if (!card) return;
@@ -638,11 +645,12 @@ function pintarFalta() {
     if (!who || who.querySelector(".falta")) return;
     const prev = datos[i - 1];
     const n = Math.min(prev.s.partidos, x.s.partidos);
-    const dif = Math.round((prev.s.promPartido - x.s.promPartido) * n);
-    if (!(dif > 0)) return;
+    const juegos = (prev.s.promPartido - x.s.promPartido) * n;
+    const sets = Math.round((juegos / 4) * 2) / 2;
+    if (!(sets >= 0.5)) return;
     const it = document.createElement("i");
     it.className = "falta";
-    it.textContent = "a " + dif + (dif === 1 ? " juego" : " juegos") + " de " + prev.nombre;
+    it.textContent = "a " + setsTxt(sets) + " de " + prev.nombre;
     who.appendChild(it);
   });
 }
