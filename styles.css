@@ -244,3 +244,4 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 /* parejas sugeridas */
 .sug-par{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:8px 10px;border-radius:10px;background:var(--bg);margin-top:6px}
 .sug-par b{font-size:15px}
+.rk .pbig em{display:block;font-style:normal;font-size:10px;font-weight:600;color:var(--ink2);letter-spacing:.02em;margin-top:3px}
