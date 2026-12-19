@@ -646,7 +646,7 @@ function pintarFalta() {
     const prev = datos[i - 1];
     const n = Math.min(prev.s.partidos, x.s.partidos);
     const juegos = (prev.s.promPartido - x.s.promPartido) * n;
-    const sets = Math.round((juegos / 4) * 2) / 2;
+    const sets = Math.floor((juegos / 4) * 2) / 2;
     if (!(sets >= 0.5)) return;
     const it = document.createElement("i");
     it.className = "falta";
