@@ -1223,9 +1223,9 @@ function recordsGrupo() {
     if (!largo || juegos > largo.juegos) largo = { juegos, p, j };
     const sgA = p.sets.filter(st => st[0] > st[1]).length;
     const ganaA = sgA * 2 > p.sets.length;
-    const perdedorInicio = p.sets[0][0] > p.sets[0][1] ? "b" : "a";
+    const ganoPrimerSet = p.sets[0][0] > p.sets[0][1] ? "a" : "b";
     const gana = ganaA ? "a" : "b";
-    if (perdedorInicio !== gana) {
+    if (ganoPrimerSet !== gana) {
       const setsAbajo = p.sets.filter(st => (gana === "a" ? st[0] > st[1] : st[1] > st[0])).length;
       if (!remontada || setsAbajo > remontada.setsAbajo) remontada = { setsAbajo, p, j, gana };
     }
