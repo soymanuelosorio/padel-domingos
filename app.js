@@ -945,7 +945,7 @@ function vistaInsignias(id) {
     const falta = Math.max(0, x.meta - x.valor);
     d.innerHTML = `${svgInsignia(x.fam, x.nivel, x.tiene)}
       <b>${esc(f.nombre)} ${x.nivel}</b>
-      <span>${x.tiene ? "conseguida" : (x.meta - x.valor) + " para " + esc(f.unidad)}</span>`;
+      <span>${x.tiene ? "conseguida" : "faltan " + (x.meta - x.valor) + " " + esc(f.unidad)}</span>`;
     d.title = f.nombre + " " + x.nivel + ": " + (x.tiene ? "conseguida" : "llevas " + x.valor + " de " + x.meta);
     grid.appendChild(d);
   });
