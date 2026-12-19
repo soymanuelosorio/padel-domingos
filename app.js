@@ -490,6 +490,7 @@ function editorJornada(pre) {
   let sets = [[null, null], [null, null]];
 
   app.appendChild(el("div", "sec", "Anotar jornada"));
+  app.appendChild(el("p", "muted small", "1. Elige quiénes jugaron · 2. Arma las parejas · 3. Anota los juegos · 4. Agrega el partido."));
   const card = el("div", "card");
   card.innerHTML = `
     <label for="fecha">Fecha</label>
@@ -506,11 +507,11 @@ function editorJornada(pre) {
   cardP.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:baseline">
       <b style="font-size:14px" id="num-p">Partido 1</b>
-      <span class="muted small">Toca un jugador para ubicarlo</span>
+      <span class="muted small">Toca los nombres de abajo</span>
     </div>
     <div class="pairs" style="margin-top:12px">
-      <div class="pair par-a"><h4><span class="dot a"></span>Pareja A</h4><div class="who2" id="pa">—</div><div class="games" id="ga"></div></div>
-      <div class="pair par-b"><h4><span class="dot b"></span>Pareja B</h4><div class="who2" id="pb">—</div><div class="games" id="gb"></div></div>
+      <div class="pair par-a"><h4><span class="dot a"></span>Pareja A <small id="na" class="cnt">0/2</small></h4><div class="who2" id="pa">Sin jugadores</div><div class="games" id="ga"></div></div>
+      <div class="pair par-b"><h4><span class="dot b"></span>Pareja B <small id="nb" class="cnt">0/2</small></h4><div class="who2" id="pb">Sin jugadores</div><div class="games" id="gb"></div></div>
     </div>
     <div class="chips" id="pool" style="margin-top:10px"></div>
     <div class="btn-row" style="margin-top:12px">
@@ -526,6 +527,7 @@ function editorJornada(pre) {
   const cardS = el("div", "card");
   cardS.innerHTML = `<div id="estado" class="estado" hidden></div>
     <button class="btn" id="guardar">Guardar jornada</button>
+    <p class="muted small" id="hint-guardar" style="margin:8px 0 0;text-align:center">Agrega al menos un partido para poder guardar.</p>
     <button class="btn alt" id="salir">Salir de Anotar</button>`;
   app.appendChild(cardS);
 
@@ -568,8 +570,12 @@ function editorJornada(pre) {
   }
 
   function pintarParejas() {
-    $("#pa").textContent = actual.a.map(nombre).join(" y ") || "—";
-    $("#pb").textContent = actual.b.map(nombre).join(" y ") || "—";
+    const rot = (arr) => arr.length ? arr.map(nombre).join(" y ") : "Sin jugadores";
+    $("#pa").textContent = rot(actual.a);
+    $("#pb").textContent = rot(actual.b);
+    const na = $("#na"), nb = $("#nb");
+    if (na) na.textContent = actual.a.length + "/2";
+    if (nb) nb.textContent = actual.b.length + "/2";
     pintarJuegos();
     const pool = $("#pool"); pool.innerHTML = "";
     const lleno = actual.a.length === 2 && actual.b.length === 2;
@@ -591,7 +597,7 @@ function editorJornada(pre) {
 
   function pintarDraft() {
     const c = $("#lista"); c.innerHTML = "";
-    if (!draft.length) { c.appendChild(el("div", "empty", "Todavía no hay partidos.")); return; }
+    if (!draft.length) { c.appendChild(el("div", "empty", "Todavía no hay partidos. Arma las parejas, anota los juegos y toca Agregar partido.")); const h0 = $("#hint-guardar"); if (h0) h0.hidden = false; return; }
     draft.forEach((p, i) => {
       const setsA = p.sets.filter(s => s[0] > s[1]).length;
       const ganaA = setsA * 2 > p.sets.length;
@@ -616,15 +622,16 @@ function editorJornada(pre) {
     sel.add(id); $("#nuevo").value = ""; pintarChips(); pintarParejas();
   };
   $("#mas-set").onclick = () => { if (sets.length < 3) { sets.push([null, null]); pintarJuegos(); } };
+  $("#hint-guardar").hidden = true;
   $("#add-p").onclick = () => {
     if (actual.a.length !== 2 || actual.b.length !== 2) return toast("Faltan jugadores en alguna pareja");
     const usados = sets.filter(s => s[0] != null && s[1] != null);
     if (usados.length < 2) return toast("Faltan los juegos de al menos dos sets");
     draft.push({ a: actual.a.slice(), b: actual.b.slice(), sets: usados.map(s => [s[0], s[1]]) });
-    actual = { a: [], b: [] };
     sets = [[null, null], [null, null]];
     pintarDraft(); pintarParejas();
     $("#num-p").textContent = "Partido " + (draft.length + 1);
+    toast("Partido agregado");
   };
   $("#guardar").onclick = async () => {
     if (!draft.length) return toast("Agrega al menos un partido");
