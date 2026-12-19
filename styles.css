@@ -229,4 +229,5 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .rec-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
 .rec-row b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em}
 .rec-row span{display:block;font-size:10.5px;color:#6b7f77;line-height:1.25;margin-top:2px}
-.rk.par .big em{font-size:9.5px}
+.rk.par .pbig{font-size:20px;font-weight:800;letter-spacing:-.03em;text-align:right;line-height:1.05}
+.rk.par .pbig em{display:block;font-style:normal;font-size:9.5px;font-weight:600;color:var(--ink2);letter-spacing:.02em;margin-top:3px}
