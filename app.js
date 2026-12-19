@@ -645,7 +645,7 @@ function pintarFalta() {
     if (!who || who.querySelector(".falta")) return;
     const prev = datos[i - 1];
     const n = Math.min(prev.s.partidos, x.s.partidos);
-    const juegos = (prev.s.promPartido - x.s.promPartido) * n;
+    const juegos = Math.round((prev.s.promPartido - x.s.promPartido) * n);
     const sets = Math.ceil((juegos / 4) * 2 - 0.5) / 2;
     if (!(sets >= 0.5)) return;
     const it = document.createElement("i");
