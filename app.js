@@ -597,7 +597,8 @@ function editorJornada(pre) {
 
   function pintarDraft() {
     const c = $("#lista"); c.innerHTML = "";
-    if (!draft.length) { c.appendChild(el("div", "empty", "Todavía no hay partidos. Arma las parejas, anota los juegos y toca Agregar partido.")); const h0 = $("#hint-guardar"); if (h0) h0.hidden = false; return; }
+    const hg = $("#hint-guardar"); if (hg) hg.hidden = draft.length > 0;
+    if (!draft.length) { c.appendChild(el("div", "empty", "Todavía no hay partidos. Arma las parejas, anota los juegos y toca Agregar partido.")); return; }
     draft.forEach((p, i) => {
       const setsA = p.sets.filter(s => s[0] > s[1]).length;
       const ganaA = setsA * 2 > p.sets.length;
@@ -1281,6 +1282,7 @@ function ruta() {
   else if (v === "jugadores") vistaJugadores();
   else if (v === "jugador") vistaJugador(id);
   else if (v === "cruces") vistaCruces();
+  else if (v === "anotar") editorJornada();
   else if (v === "mi-perfil") vistaMiPerfil(id);
   else vistaRanking();
   animar($("#app"));
