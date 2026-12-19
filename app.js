@@ -250,7 +250,7 @@ function vistaJornada(id) {
   const acc = el("div", "acciones");
   const bDel = el("button", "btn alt peligro", "Borrar esta jornada");
   bDel.onclick = async () => {
-    if (!confirm("¿Borrar la jornada del " + fechaLarga(j.fecha) + "? No se puede deshacer.")) return;
+    if (!confirm("¿Borrar la jornada " + tituloJornada(j) + "? No se puede deshacer.")) return;
     bDel.disabled = true; bDel.textContent = "Borrando…";
     const r = await borrarJornadaRemota(j.id).catch(() => null);
     if (r && r.ok) {
@@ -334,7 +334,8 @@ function vistaJugador(id) {
   if (j.altura) datosFicha.push(j.altura + " cm");
   if (j.peso) datosFicha.push(j.peso + " kg");
   if (j.lado) datosFicha.push("lado " + j.lado);
-  if (j.categoria) datosFicha.push(j.categoria);
+  if (j.categoria) datosFicha.push("categoría " + j.categoria);
+  if (j.nivel) datosFicha.push(j.nivel);
   ficha.innerHTML = `<div class="ficha-top">${avatarHTML(j.id, "av av-lg")}
     <div><b class="ficha-nom">${esc(j.nombre)}</b>
       <span class="muted small">${datosFicha.length ? esc(datosFicha.join(" · ")) : "Sin ficha todavía"}</span></div></div>
@@ -1209,7 +1210,21 @@ function vistaMiPerfil(id) {
         <option value="drive"${j.lado === "drive" ? " selected" : ""}>Drive</option>
         <option value="indiferente"${j.lado === "indiferente" ? " selected" : ""}>Indiferente</option>
       </select>
-      <label for="categoria">Categoría</label><input id="categoria" type="text" value="${esc(j.categoria || "")}" placeholder="4ª">
+      <label for="categoria">Categoría</label>
+      <select id="categoria">
+        <option value="">Sin definir</option>
+        ${(() => {
+          const cats = ["7ma", "6ta", "5ta", "4ta", "3ra", "2da", "1ra"];
+          const actual = (j.categoria || "").trim();
+          const extra = actual && !cats.includes(actual.toLowerCase()) ? [actual] : [];
+          return extra.concat(cats).map(c => `<option value="${esc(c)}"${actual.toLowerCase() === c.toLowerCase() ? " selected" : ""}>${esc(c)}</option>`).join("");
+        })()}
+      </select>
+      <label for="nivel">Nivel</label>
+      <select id="nivel">
+        <option value="">Sin definir</option>
+        ${["Principiante", "Intermedio", "Avanzado"].map(n => `<option value="${n}"${(j.nivel || "") === n ? " selected" : ""}>${n}</option>`).join("")}
+      </select>
       <label>Foto</label>
       <div class="foto-row">
         <span id="foto-prev">${avatarHTML(j.id, "av av-lg")}</span>
@@ -1241,7 +1256,7 @@ function vistaMiPerfil(id) {
       const est = $("#estado");
       const perfil = {
         altura: $("#altura").value.trim(), peso: $("#peso").value.trim(),
-        lado: $("#lado").value, categoria: $("#categoria").value.trim()
+        lado: $("#lado").value, categoria: $("#categoria").value.trim(), nivel: $("#nivel").value
       };
       if (fotoNueva !== null) perfil.foto = fotoNueva;
       est.hidden = false; est.className = "estado"; est.textContent = "Guardando…";
