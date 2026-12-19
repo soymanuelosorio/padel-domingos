@@ -608,12 +608,18 @@ function comprimirFoto(file, lado) {
   });
 }
 
+function esFotoValida(v) {
+  return typeof v === "string" && (/^data:image\/[a-z+]+;base64,/i.test(v) || /^https?:\/\//i.test(v));
+}
+
 function avatarHTML(id, cls) {
   const j = jugador(id);
   const c = cls || "av";
-  if (j && j.foto) return `<img class="${c}" src="${esc(j.foto)}" alt="${esc(j.nombre)}">`;
   const ini = (j && j.nombre ? j.nombre : "?").trim().charAt(0).toUpperCase();
-  return `<span class="${c} av-t" style="background:${colorDe(id)}">${esc(ini)}</span>`;
+  const color = colorDe(id);
+  const base = `<span class="${c} av-t" style="background:${color}">${esc(ini)}</span>`;
+  if (!j || !esFotoValida(j.foto)) return base;
+  return `<span class="avwrap">${base}<img class="${c} av-img" src="${esc(j.foto)}" alt="${esc(j.nombre)}" onerror="this.remove()"></span>`;
 }
 
 /* ---------- microinteracciones ---------- */
