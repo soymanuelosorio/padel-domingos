@@ -199,3 +199,9 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .foto-row{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
 .foto-btns{display:flex;flex-direction:column;gap:8px;flex:1}
 .foto-btns .btn{margin:0}
+
+/* avatar con respaldo de inicial */
+.avwrap{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:26px;height:26px}
+.avwrap .av{position:absolute;inset:0;width:100%;height:100%}
+.avwrap .av-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:1}
+.foto-row .avwrap{width:64px;height:64px}
