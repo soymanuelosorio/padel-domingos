@@ -120,10 +120,14 @@ function vistaRanking() {
     card.lastChild.href = "#/jugador/" + j.id;
   });
   app.appendChild(card);
-  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40, y cuatro juegos son un set. Un promedio de 8.39 son casi dos sets largos por partido. La distancia está en sets: se compara a los dos con los mismos partidos (los del que menos jugó) y la diferencia de juegos se divide por 4, que son los juegos de un set. Toca un jugador para ver su perfil."));
+  const ayuda = el("details", "pliegue");
+  ayuda.innerHTML = `<summary>Cómo se calcula</summary>
+    <p class="muted small">Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40, y cuatro juegos son un set. Un promedio de 8.39 son casi dos sets largos por partido. La distancia está en sets: se compara a los dos con los mismos partidos (los del que menos jugó) y la diferencia de juegos se divide por 4, que son los juegos de un set. Toca un jugador para ver su perfil.</p>`;
+  app.appendChild(ayuda);
 
   if (invitados.length) {
-    app.appendChild(el("div", "sec", "Invitados"));
+    const di = el("details", "pliegue");
+    di.innerHTML = `<summary>Invitados (${invitados.length})</summary>`;
     const c2 = el("div", "card pad0");
     invitados.forEach((j, i) => {
       const s = st[j.id];
@@ -134,7 +138,8 @@ function vistaRanking() {
         <div class="big">${n2(s.promPartido)}<em>juegos/partido</em></div>`));
       c2.lastChild.href = "#/jugador/" + j.id;
     });
-    app.appendChild(c2);
+    di.appendChild(c2);
+    app.appendChild(di);
   }
 
   const nJ = S.datos.jornadas.length;
