@@ -483,7 +483,8 @@ async function borrarJornadaRemota(id) {
 function editorJornada(pre) {
   marcarTab("");
   const app = $("#app"); app.innerHTML = "";
-  const iso = new Date().toISOString().slice(0, 10);
+  const hoy = new Date();
+  const iso = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-" + String(hoy.getDate()).padStart(2, "0");
   const sel = new Set(pre && pre.ids ? pre.ids : ["manu", "jero", "edw", "juancho"]);
   const draft = pre && pre.partidos ? pre.partidos.map(p => ({ a: p.a.slice(), b: p.b.slice(), sets: [[null, null], [null, null]] })) : [];
   let actual = { a: [], b: [] };
