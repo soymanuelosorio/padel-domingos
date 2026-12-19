@@ -748,11 +748,14 @@ function animar(root) {
     const txt = (em ? n.textContent.replace(em.textContent, "") : n.textContent).trim();
     const val = parseFloat(txt.replace(",", "."));
     if (isNaN(val)) return;
+    const conDec = /[.,]\d/.test(txt);
+    const signo = txt.startsWith("+") ? "+" : "";
     const suf = em ? em.outerHTML : "";
     const t0 = performance.now(), dur = 520;
     const paso = (t) => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      n.innerHTML = n2(val * e) + suf;
+      const v = val * e;
+      n.innerHTML = signo + (conDec ? n2(v) : String(Math.round(v))) + suf;
       if (k < 1) requestAnimationFrame(paso);
     };
     requestAnimationFrame(paso);
