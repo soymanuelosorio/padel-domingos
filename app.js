@@ -689,6 +689,7 @@ function editorJornada(pre) {
   $("#guardar").onclick = async () => {
     if (!draft.length) return toast("Agrega al menos un partido");
     const jornada = { fecha: $("#fecha").value || null, partidos: draft.slice() };
+    const yaHabia = !!jornada.fecha && (S.datos.jornadas || []).some(j => j.fecha === jornada.fecha);
     const est = $("#estado");
     if (est) { est.className = "estado"; est.textContent = "Guardando…"; }
     $("#guardar").disabled = true; $("#guardar").textContent = "Guardando…";
@@ -700,9 +701,9 @@ function editorJornada(pre) {
         toast("Guardado en este teléfono");
         draft.length = 0; pintarDraft(); $("#num-p").textContent = "Partido 1";
       } else {
-        if (est) { est.className = "estado ok"; est.textContent = "Guardado ✓"; }
+        if (est) { est.className = "estado ok"; est.textContent = yaHabia ? "Actualizado ✓" : "Guardado ✓"; }
         confeti();
-        toast("Jornada guardada");
+        toast(yaHabia ? "Actualicé la jornada de esa fecha" : "Jornada guardada");
         if (r.datos) {
           S.datos = r.datos; S.stats = calcular(S.datos);
           const clave = x => x.id + "|" + x.fam + "|" + x.niv;
@@ -710,8 +711,8 @@ function editorJornada(pre) {
           S.nuevas = insigniasLogradas().filter(x => !yaEstaban.has(clave(x)))
             .map(x => ({ nombre: x.nombre, jugador: nombre(x.id) }));
           draft.length = 0;
-          const nueva = (r.datos.jornadas || []).slice(-1)[0];
-          setTimeout(() => { location.hash = nueva ? "#/jornada/" + nueva.id : "#/jornadas"; }, 900);
+          const jid = r.id || ((r.datos.jornadas || []).slice(-1)[0] || {}).id;
+          setTimeout(() => { location.hash = jid ? "#/jornada/" + jid : "#/jornadas"; }, 900);
           return;
         }
         setTimeout(() => { location.hash = "#/jornadas"; }, 900); return;
