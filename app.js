@@ -579,7 +579,7 @@ function editorJornada(pre) {
     });
     const [A, B] = mejor.sp;
     box.innerHTML = `<b style="font-size:14px">Parejas sugeridas</b>
-      <p class="muted small" style="margin:4px 0 10px">La más pareja según el promedio de cada uno. Podés armarlas a mano si preferís.</p>
+      <p class="muted small" style="margin:4px 0 10px">La más pareja según el promedio de cada uno. Puedes armarlas a mano si prefieres.</p>
       <div class="sug-par"><span>${esc(nombrePareja(A))}</span><b>${n1(fuerza(A))}</b></div>
       <div class="sug-par"><span>${esc(nombrePareja(B))}</span><b>${n1(fuerza(B))}</b></div>
       <button class="btn alt" id="usar-sug" style="margin-top:10px">Usar estas parejas</button>`;
