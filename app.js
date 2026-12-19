@@ -1323,3 +1323,7 @@ async function init() {
   ruta();
 }
 init();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
