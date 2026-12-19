@@ -584,8 +584,14 @@ function editorJornada(pre) {
       const b = el("button", "chip" + (dentro ? " on" : "") + (lleno && !dentro ? " off" : ""), esc(nombre(id)));
       if (lleno && !dentro) { b.disabled = true; b.title = "Las dos parejas ya están completas"; }
       b.onclick = () => {
-        if (actual.a.includes(id)) { actual.a = actual.a.filter(x => x !== id); actual.b.push(id); }
-        else if (actual.b.includes(id)) { actual.b = actual.b.filter(x => x !== id); }
+        const pasar = (desde, hacia) => {
+          desde = desde.filter(x => x !== id);
+          if (hacia.length < 2) hacia.push(id);
+          else { const sale = hacia.pop(); hacia.push(id); desde.push(sale); }
+          return [desde, hacia];
+        };
+        if (actual.a.includes(id)) [actual.a, actual.b] = pasar(actual.a, actual.b);
+        else if (actual.b.includes(id)) [actual.b, actual.a] = pasar(actual.b, actual.a);
         else if (actual.a.length < 2) actual.a.push(id);
         else if (actual.b.length < 2) actual.b.push(id);
         else toast("Ya hay dos parejas; quita a alguien primero");
