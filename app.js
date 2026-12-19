@@ -284,6 +284,9 @@ function vistaJugador(id) {
   g.appendChild(el("div", "stat", `<b>${s.partidos}</b><span>Partidos</span>`));
   app.appendChild(g);
 
+  app.appendChild(el("div", "sec", "Insignias"));
+  app.appendChild(vistaInsignias(id));
+
   // evolución
   const serie = [];
   jornadasOrden(S.datos.jornadas).forEach(jn => {
@@ -851,6 +854,103 @@ function vistaCruces() {
   recomputar();
 }
 
+
+
+/* ---------- insignias ---------- */
+const INSIG = {
+  domingos: { nombre: "Domingos", col: "#0f3d2e", col2: "#7ac943", niveles: [1, 5, 10, 25], unidad: "domingos", glyph: "M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z" },
+  juegos:   { nombre: "Juegos", col: "#1f5f8f", col2: "#63b3e8", niveles: [50, 100, 250], unidad: "juegos ganados", glyph: "M4 20V9M10 20V4M16 20v-7M22 20H2" },
+  partidos: { nombre: "Partidos", col: "#8a5a12", col2: "#e0a83c", niveles: [1, 10, 25], unidad: "partidos ganados", glyph: "M7 4h10v3a5 5 0 0 1-10 0zM12 12v5M8 21h8" },
+  parejas:  { nombre: "Parejas", col: "#5b3f8f", col2: "#a98be0", niveles: [1, 3, 5], unidad: "parejas distintas", glyph: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 2.7-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M21 20c0-2.4-1.5-4.2-3.6-4.8" },
+  remontadas:{ nombre: "Remontadas", col: "#8a2b20", col2: "#e07a5f", niveles: [1, 3], unidad: "remontadas", glyph: "M4 17l5-6 3 3 6-8M14 6h6v6" },
+  palizas:  { nombre: "Palizas", col: "#2f6f4b", col2: "#8fd6a8", niveles: [1, 5], unidad: "sets 4-0 ganados", glyph: "M5 5l6 6M19 5l-6 6M12 11v8M8 21h8" },
+  invicto:  { nombre: "Invicto del domingo", col: "#6b4b0f", col2: "#f0c65a", niveles: [1], unidad: "domingo ganando todo", glyph: "M12 2l2.9 6.3 6.9.9-5 4.8 1.2 6.8L12 17.5 6 20.8l1.2-6.8-5-4.8 6.9-.9z" }
+};
+
+function metricasInsignias(id) {
+  const m = { domingos: 0, juegos: 0, partidos: 0, parejas: 0, remontadas: 0, palizas: 0, invicto: 0 };
+  const parejas = new Set();
+  const s = (S.stats.porJugador || {})[id];
+  m.juegos = s ? s.pf : 0;
+  S.datos.jornadas.forEach(j => {
+    let jugo = false, gano = 0, perdio = 0;
+    (j.partidos || []).forEach(p => {
+      const enA = p.a.indexOf(id) >= 0, enB = p.b.indexOf(id) >= 0;
+      if (!enA && !enB) return;
+      jugo = true;
+      const i = enA ? 0 : 1;
+      const compa = (enA ? p.a : p.b).filter(x => x !== id)[0];
+      if (compa) parejas.add(compa);
+      const setsGan = p.sets.filter(st => st[i] > st[1 - i]).length;
+      const setsPer = p.sets.length - setsGan;
+      const ganoPartido = setsGan > setsPer;
+      if (ganoPartido) { m.partidos++; gano++; } else perdio++;
+      const primero = p.sets[0];
+      if (primero && primero[i] < primero[1 - i] && ganoPartido) m.remontadas++;
+      p.sets.forEach(st => { if (st[i] === 4 && st[1 - i] === 0) m.palizas++; });
+    });
+    if (j.totales && j.totales[id] != null) jugo = true;
+    if (jugo) m.domingos++;
+    if (gano > 0 && perdio === 0) m.invicto++;
+  });
+  m.parejas = parejas.size;
+  return m;
+}
+
+function svgInsignia(fam, nivel, activo) {
+  const f = INSIG[fam];
+  const id = "g-" + fam + "-" + nivel;
+  const c1 = activo ? f.col2 : "#dfe6e2";
+  const c2 = activo ? f.col : "#b9c6c0";
+  const glifo = activo ? "#ffffff" : "#8fa39b";
+  const estrellas = nivel > 1 ? `<text x="24" y="41" text-anchor="middle" font-size="7" fill="${glifo}" font-family="system-ui">${"•".repeat(Math.min(nivel, 4))}</text>` : "";
+  return `<svg viewBox="0 0 48 48" class="badge-svg" aria-hidden="true">
+    <defs><radialGradient id="${id}" cx="35%" cy="28%" r="80%">
+      <stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/>
+    </radialGradient></defs>
+    <circle cx="24" cy="23" r="18" fill="url(#${id})"/>
+    <circle cx="24" cy="23" r="18" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+    <circle cx="24" cy="23" r="13.5" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1"/>
+    <g transform="translate(12,11) scale(1)"><path d="${f.glyph}" fill="none" stroke="${glifo}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+    ${estrellas}
+  </svg>`;
+}
+
+function calcularInsignias(id) {
+  const m = metricasInsignias(id);
+  const lista = [];
+  Object.keys(INSIG).forEach(fam => {
+    const f = INSIG[fam];
+    f.niveles.forEach(n => {
+      const tiene = (m[fam] || 0) >= n;
+      lista.push({ fam, nivel: n, tiene, valor: m[fam] || 0, meta: n, nombre: f.nombre, unidad: f.unidad, col: f.col });
+    });
+  });
+  return lista;
+}
+
+function vistaInsignias(id) {
+  const lista = calcularInsignias(id);
+  const ganadas = lista.filter(x => x.tiene);
+  const faltan = lista.filter(x => !x.tiene);
+  const cont = el("div", "card insigs");
+  cont.innerHTML = `<div class="insig-head"><b>${ganadas.length} de ${lista.length}</b>
+    <span class="muted small">se calculan solas desde el historial</span></div>
+    <div class="insig-grid"></div>`;
+  const grid = cont.querySelector(".insig-grid");
+  const orden = ganadas.concat(faltan);
+  orden.forEach(x => {
+    const f = INSIG[x.fam];
+    const d = el("div", "insig" + (x.tiene ? " on" : " off"));
+    const falta = Math.max(0, x.meta - x.valor);
+    d.innerHTML = `${svgInsignia(x.fam, x.nivel, x.tiene)}
+      <b>${esc(f.nombre)} ${x.nivel}</b>
+      <span>${x.tiene ? "conseguida" : (x.meta - x.valor) + " para " + esc(f.unidad)}</span>`;
+    d.title = f.nombre + " " + x.nivel + ": " + (x.tiene ? "conseguida" : "llevas " + x.valor + " de " + x.meta);
+    grid.appendChild(d);
+  });
+  return cont;
+}
 
 /* ---------- vista: mi perfil ---------- */
 function vistaMiPerfil(id) {
