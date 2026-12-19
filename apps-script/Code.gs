@@ -1,7 +1,7 @@
 /**
- * Pádel domingos — API sobre Google Sheets.
+ * Padel Pitukos — API sobre Google Sheets.
  * Hojas: "jugadores", "jornadas", "bloques".
- * El PIN vive en Propiedades del script (PIN), nunca en el código ni en el repo.
+ * Sin PIN: cualquiera con el enlace puede escribir (y borrar) jornadas.
  */
 
 function doGet(e) {
@@ -13,16 +13,68 @@ function doGet(e) {
 function doPost(e) {
   var body = {};
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, error: "cuerpo inválido" }); }
-  var pinGuardado = PropertiesService.getScriptProperties().getProperty("PIN");
-  if (!pinGuardado || String(body.pin) !== String(pinGuardado)) return json({ ok: false, error: "PIN incorrecto" });
-  if (body.action === "check" || !body.jornada) return json({ ok: true, pin: true });
-  if (body.action === "guardar") {
-    var err = validar(body.jornada);
-    if (err) return json({ ok: false, error: err });
-    guardarJornada(body.jornada);
+  if (body.action === "perfil") {
+    var errP = guardarPerfil(body.id, body.perfil || {});
+    if (errP) return json({ ok: false, error: errP });
     return json({ ok: true, datos: leerDatos() });
   }
-  return json({ ok: false, error: "accion desconocida" });
+  if (body.action === "borrar") {
+    if (!borrarJornada(body.id)) return json({ ok: false, error: "No encontré esa jornada" });
+    return json({ ok: true, datos: leerDatos() });
+  }
+  if (!body.jornada) return json({ ok: false, error: "Falta la jornada" });
+  var err = validar(body.jornada);
+  if (err) return json({ ok: false, error: err });
+  guardarJornada(body.jornada);
+  return json({ ok: true, datos: leerDatos() });
+}
+
+function colNivel() {
+  var sh = hoja("jugadores");
+  var cab = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
+  for (var c = 0; c < cab.length; c++) if (String(cab[c]).trim() === "nivel") return c + 1;
+  var nueva = cab.length + 1;
+  sh.getRange(1, nueva).setValue("nivel");
+  return nueva;
+}
+
+function guardarPerfil(id, perfil) {
+  if (!id) return "Falta el jugador";
+  var sh = hoja("jugadores");
+  var v = sh.getDataRange().getValues();
+  var cab = v[0];
+  var col = function (nombre) { for (var c = 0; c < cab.length; c++) if (String(cab[c]) === nombre) return c + 1; return 0; };
+  for (var i = 1; i < v.length; i++) {
+    if (String(v[i][0]).trim() !== String(id).trim()) continue;
+    var fila = i + 1;
+    if (perfil.altura != null) sh.getRange(fila, col("altura")).setValue(Number(perfil.altura) || "");
+    if (perfil.peso != null) sh.getRange(fila, col("peso")).setValue(Number(perfil.peso) || "");
+    if (perfil.lado != null) sh.getRange(fila, col("lado")).setValue(String(perfil.lado));
+    if (perfil.categoria != null) sh.getRange(fila, col("categoria")).setValue(String(perfil.categoria));
+    if (perfil.nivel != null) sh.getRange(fila, colNivel()).setValue(String(perfil.nivel));
+    if (perfil.foto != null) {
+      var f = String(perfil.foto);
+      if (f.length > 45000) return "La foto es demasiado grande";
+      sh.getRange(fila, col("foto")).setValue(f);
+    }
+    return null;
+  }
+  return "No encontré a ese jugador";
+}
+
+function normId(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz(), "yyyy-MM-dd");
+  return String(v).trim();
+}
+
+function borrarJornada(id) {
+  var sh = hoja("jornadas");
+  var v = sh.getDataRange().getValues();
+  var want = String(id).trim();
+  for (var i = 1; i < v.length; i++) {
+    if (normId(v[i][0]) === want || normId(v[i][1]) === want) { sh.deleteRow(i + 1); return true; }
+  }
+  return false;
 }
 
 function validar(j) {
@@ -41,10 +93,17 @@ function validar(j) {
 
 function guardarJornada(j) {
   var sh = hoja("jornadas");
-  var id = j.fecha ? String(j.fecha) : "sf-" + Utilities.formatDate(new Date(), "America/Bogota", "yyyyMMdd-HHmmss");
-  sh.appendRow([id, j.fecha || "", j.etiqueta || "", j.corto || "", j.nota || "",
-    JSON.stringify(j.totales || {}), JSON.stringify(j.partidos || [])]);
+  var id = j.id ? String(j.id) : (j.fecha ? String(j.fecha) : "sf-" + Utilities.formatDate(new Date(), "America/Bogota", "yyyyMMdd-HHmmss"));
+  var row = sh.getLastRow() + 1;
+  sh.getRange(row, 1, 1, 7).setValues([[id, j.fecha || "", j.etiqueta || "", j.corto || "", j.nota || "",
+    JSON.stringify(j.totales || {}), JSON.stringify(j.partidos || [])]]);
+  sh.getRange(row, 1).setNumberFormat("@").setValue(id);
+  sh.getRange(row, 2).setNumberFormat("@").setValue(j.fecha || "");
   return id;
+}
+
+function tz() {
+  try { return libro().getSpreadsheetTimeZone() || "America/Bogota"; } catch (e) { return "America/Bogota"; }
 }
 
 function libro() {
@@ -62,7 +121,7 @@ function hoja(nombre) {
   if (!sh) {
     sh = ss.insertSheet(nombre);
     var cab = {
-      jugadores: ["id", "nombre", "completo", "tipo"],
+      jugadores: ["id", "nombre", "completo", "tipo", "altura", "peso", "lado", "categoria", "nivel", "foto"],
       jornadas: ["id", "fecha", "etiqueta", "corto", "nota", "totales", "partidos"],
       bloques: ["id", "nombre", "fuente", "jornadas", "porJugador"]
     }[nombre];
@@ -85,13 +144,20 @@ function filas(nombre) {
 
 function leerDatos() {
   var jugadores = filas("jugadores").map(function (r) {
-    return { id: String(r.id), nombre: String(r.nombre), completo: String(r.completo || r.nombre), tipo: String(r.tipo || "fijo") };
+    var j = { id: String(r.id), nombre: String(r.nombre), completo: String(r.completo || r.nombre), tipo: String(r.tipo || "fijo") };
+    if (r.altura) j.altura = Number(r.altura);
+    if (r.peso) j.peso = Number(r.peso);
+    if (r.lado) j.lado = String(r.lado);
+    if (r.categoria) j.categoria = String(r.categoria);
+    if (r.nivel) j.nivel = String(r.nivel);
+    if (r.foto) j.foto = String(r.foto);
+    return j;
   });
   var jornadas = filas("jornadas").map(function (r) {
     var j = { id: String(r.id) };
     if (!r.fecha) j.fecha = null;
     else if (typeof r.fecha === "string") j.fecha = r.fecha.slice(0, 10);
-    else j.fecha = Utilities.formatDate(new Date(r.fecha), "America/Bogota", "yyyy-MM-dd");
+    else j.fecha = Utilities.formatDate(new Date(r.fecha), tz(), "yyyy-MM-dd");
     if (r.etiqueta) j.etiqueta = String(r.etiqueta);
     if (r.corto) j.corto = String(r.corto);
     if (r.nota) j.nota = String(r.nota);
