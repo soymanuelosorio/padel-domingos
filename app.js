@@ -24,7 +24,7 @@ function nombrePareja(p) { return p.map(nombre).join(" y "); }
 /* ---------- motor de estadísticas ---------- */
 function calcular(datos) {
   const st = {};
-  datos.jugadores.forEach(j => { st[j.id] = { id: j.id, pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, partGan: 0, detalle: 0, bloque: 0 }; });
+  datos.jugadores.forEach(j => { st[j.id] = { id: j.id, pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setGanD: 0, setPerD: 0, partGan: 0, detalle: 0, bloque: 0 }; });
   const enBloque = new Set();
   (datos.bloques || []).forEach(b => (b.jornadas || []).forEach(id => enBloque.add(id)));
 
@@ -42,7 +42,7 @@ function calcular(datos) {
           propios.forEach(id => {
             const s = st[id]; if (!s) return;
             s.pf += pf; s.pc += pc; s.partidos += 1; s.sets += p.sets.length;
-            s.setsGan += gano; s.partGan += gano > perdio ? 1 : 0; s.detalle += 1;
+            s.setsGan += gano; s.setGanD += gano; s.setPerD += perdio; s.partGan += gano > perdio ? 1 : 0; s.detalle += 1;
             puntos[id] = (puntos[id] || 0) + pf;
           });
         });
@@ -263,11 +263,11 @@ function vistaJugadores() {
     app.appendChild(el("div", "sec", "Parejas"));
     const cp = el("div", "card pad0");
     parejas.slice(0, 8).forEach(r => {
-      const dif = r.gan - r.per;
+      const dif = r.pf - r.pc;
       cp.appendChild(el("div", "rk par", `
         <div class="who"><div class="nom-row"><b>${esc(nombrePareja(r.ids))}</b></div>
-          <span>${r.pf} juegos a favor · ${r.pc} contra</span></div>
-        <div class="big">${r.gan}-${r.per}<em>${dif > 0 ? "+" + dif : dif} de balance</em></div>`));
+          <span>${r.pf}-${r.pc} en juegos · ${r.gan}-${r.per} en partidos</span></div>
+        <div class="pbig">${dif > 0 ? "+" + dif : dif}<em>juegos de balance</em></div>`));
     });
     app.appendChild(cp);
     app.appendChild(el("p", "muted small", "Solo cuenta los partidos con detalle. Una fila por dupla, ordenadas por balance."));
@@ -315,12 +315,14 @@ function vistaJugador(id) {
 
   app.appendChild(el("div", "sec", esc(j.nombre) + (j.tipo !== "fijo" ? ' <span class="tag">INVITADO</span>' : "")));
   const r = rachaJugador(id);
-  const setsGan = s.setsGan || 0, setsTot = s.sets || 0;
+  const ganD = s.partGan || 0, perD = Math.max(0, (s.detalle || 0) - ganD);
+  const sgD = s.setGanD || 0, spD = s.setPerD || 0;
   const cardR = el("div", "card rec");
-  cardR.innerHTML = `<div class="rec-row"><div><b>${s.partGan || 0}-${(s.partidos || 0) - (s.partGan || 0)}</b><span>partidos ganados-perdidos</span></div>
-    <div><b>${setsGan}-${setsTot - setsGan}</b><span>sets</span></div>
+  cardR.innerHTML = `<div class="rec-row"><div><b>${ganD}-${perD}</b><span>partidos ganados-perdidos</span></div>
+    <div><b>${sgD}-${spD}</b><span>sets ganados-perdidos</span></div>
     <div><b>${r.mejor}</b><span>${r.mejor === 1 ? "domingo invicto seguido" : "domingos invictos seguidos"}</span></div></div>
-    <p class="muted small" style="margin:8px 0 0">${r.enCurso > 0 ? "Racha viva: " + r.enCurso + (r.enCurso === 1 ? " domingo" : " domingos") + " seguidos ganando." : (r.corte ? "Racha cortada el " + fechaLarga(r.corte.fecha) + "." : "Todavía sin racha de domingos ganando.")}</p>`;
+    <p class="muted small" style="margin:8px 0 0">${r.enCurso > 0 ? "Racha viva: " + r.enCurso + (r.enCurso === 1 ? " domingo" : " domingos") + " seguidos ganando." : (r.corte ? "Racha cortada el " + fechaLarga(r.corte.fecha) + "." : "Todavía sin racha de domingos ganando.")}</p>
+    <p class="muted small" style="margin:4px 0 0">Cuenta los partidos anotados con detalle; los domingos que solo tienen totales del papel no entran aquí.</p>`;
   app.appendChild(cardR);
   const ficha = el("div", "card ficha");
   const datosFicha = [];
@@ -730,14 +732,17 @@ function animar(root) {
     requestAnimationFrame(paso);
   });
   root.querySelectorAll(".stat b").forEach(n => {
-    const raw = n.textContent.trim(), val = parseInt(raw.replace(/[^0-9-]/g, ""), 10);
-    if (isNaN(val) || raw.length > 6) return;
-    const pre = raw.startsWith("+") ? "+" : "";
-    const cls = n.className;
+    const raw = n.textContent.trim();
+    const mm = raw.match(/^([+-]?)(\d+)(?:[.,](\d+))?$/);
+    if (!mm || raw.length > 7) return;
+    const pre = mm[1], dec = (mm[3] || "").length;
+    const val = parseFloat(mm[2] + (dec ? "." + mm[3] : ""));
+    if (isNaN(val)) return;
     const t0 = performance.now(), dur = 480;
     const paso = (t) => {
       const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      n.textContent = pre + Math.round(val * e);
+      const v = val * e;
+      n.textContent = pre + (dec ? v.toFixed(dec) : String(Math.round(v)));
       if (k < 1) requestAnimationFrame(paso);
     };
     requestAnimationFrame(paso);
@@ -932,7 +937,7 @@ function statsParejas() {
       map.set(key, r);
     });
   }));
-  return [...map.values()].sort((a, b) => (b.gan - b.per) - (a.gan - a.per) || b.pf - a.pf);
+  return [...map.values()].sort((a, b) => (b.pf - b.pc) - (a.pf - a.pc) || (b.gan - b.per) - (a.gan - a.per) || b.pf - a.pf);
 }
 
 function caraACara() {
