@@ -310,6 +310,18 @@ function vistaJugadores() {
     app.appendChild(el("p", "muted small", "Ganados-perdidos de cada uno contra cada uno, en los partidos con detalle."));
   }
 
+  const recs = recordsGrupo();
+  if (recs.length) {
+    app.appendChild(el("div", "sec", "Récords del grupo"));
+    const cr2 = el("div", "card pad0");
+    recs.forEach(r => {
+      cr2.appendChild(el("div", "rk", `
+        <div class="who"><b>${esc(r.titulo)}</b><span>${esc(r.detalle)}</span></div>
+        <div class="pbig">${esc(r.valor)}<em>${esc(r.unidad)}</em></div>`));
+    });
+    app.appendChild(cr2);
+  }
+
   app.appendChild(el("div", "sec", "Jugadores"));
   S.datos.jugadores.filter(j => (S.stats.porJugador[j.id] || {}).partidos).forEach(j => {
     const s = S.stats.porJugador[j.id] || {};
@@ -507,6 +519,10 @@ function editorJornada(pre) {
     </div>`;
   app.appendChild(card);
 
+  const cardSug = el("div", "card");
+  cardSug.id = "sug";
+  app.appendChild(cardSug);
+
   const cardP = el("div", "card");
   cardP.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:baseline">
@@ -546,6 +562,32 @@ function editorJornada(pre) {
       };
       c.appendChild(b);
     });
+    pintarSugerencia();
+  }
+
+  function pintarSugerencia() {
+    const box = $("#sug"); if (!box) return;
+    const ids = [...sel];
+    if (ids.length !== 4) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    const splits = [[[ids[0], ids[1]], [ids[2], ids[3]]], [[ids[0], ids[2]], [ids[1], ids[3]]], [[ids[0], ids[3]], [ids[1], ids[2]]]];
+    const fuerza = par => (prom(par[0]) + prom(par[1])) / 2;
+    let mejor = null;
+    splits.forEach(sp => {
+      const dif = Math.abs(fuerza(sp[0]) - fuerza(sp[1]));
+      if (!mejor || dif < mejor.dif) mejor = { sp, dif };
+    });
+    const [A, B] = mejor.sp;
+    box.innerHTML = `<b style="font-size:14px">Parejas sugeridas</b>
+      <p class="muted small" style="margin:4px 0 10px">La más pareja según el promedio de cada uno. Podés armarlas a mano si preferís.</p>
+      <div class="sug-par"><span>${esc(nombrePareja(A))}</span><b>${n1(fuerza(A))}</b></div>
+      <div class="sug-par"><span>${esc(nombrePareja(B))}</span><b>${n1(fuerza(B))}</b></div>
+      <button class="btn alt" id="usar-sug" style="margin-top:10px">Usar estas parejas</button>`;
+    $("#usar-sug").onclick = () => {
+      actual.a = A.slice(); actual.b = B.slice();
+      pintarParejas();
+      toast("Parejas puestas");
+    };
   }
 
   function pintarJuegos() {
@@ -1031,20 +1073,23 @@ function compartirCronica(j, pts) {
   const VERDE = "#0f3d2e", LIMA = "#c8f169", BLANCO = "#f4f7f5", GRIS = "#9fb6ad";
   g.fillStyle = VERDE; g.fillRect(0, 0, 1080, 1350);
   g.fillStyle = LIMA; g.fillRect(0, 0, 1080, 14);
-  const F = (w, s) => w + " " + s + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-  const txt = (t, x, y, w, s, col, align) => { g.font = F(w, s); g.fillStyle = col; g.textAlign = align || "left"; g.fillText(t, x, y); };
+  const F = (w, sz) => w + " " + sz + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+  const txt = (t, x, y, w, sz, col, align) => { g.font = F(w, sz); g.fillStyle = col; g.textAlign = align || "left"; g.fillText(t, x, y); };
+  const linea = (y) => { g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 2; g.beginPath(); g.moveTo(80, y); g.lineTo(1000, y); g.stroke(); };
 
-  txt("PÁDEL PITUKOS", 80, 130, "800", 40, LIMA);
-  txt(tituloJornada(j), 80, 210, "800", 62, BLANCO);
+  txt("PÁDEL PITUKOS", 80, 120, "800", 38, LIMA);
+  txt(tituloJornada(j), 80, 196, "800", 58, BLANCO);
+  linea(232);
 
   const ids = Object.keys(pts || {}).sort((a, b) => pts[b] - pts[a]);
-  let y = 330;
+  let y = 300;
   if (ids.length) {
-    txt("GANADOR DEL DOMINGO", 80, y, "700", 30, GRIS);
-    txt(nombre(ids[0]), 80, y + 90, "800", 84, BLANCO);
-    txt(pts[ids[0]] + " juegos", 1000, y + 90, "800", 56, LIMA, "right");
-    y += 200;
+    txt("GANADOR DEL DOMINGO", 80, y, "700", 28, GRIS);
+    txt(nombre(ids[0]), 80, y + 82, "800", 78, BLANCO);
+    txt(pts[ids[0]] + " juegos", 1000, y + 82, "800", 52, LIMA, "right");
+    y += 160;
   }
+
   const ps = j.partidos || [];
   if (ps.length) {
     const parejas = {};
@@ -1058,10 +1103,11 @@ function compartirCronica(j, pts) {
     }));
     const mejor = Object.values(parejas).sort((a, b) => (b.g - b.p) - (a.g - a.p) || b.dif - a.dif)[0];
     if (mejor) {
-      txt("MEJOR PAREJA", 80, y, "700", 30, GRIS);
-      txt(nombrePareja(mejor.ids), 80, y + 78, "800", 64, BLANCO);
-      txt(mejor.g + "-" + mejor.p + " en partidos · " + (mejor.dif > 0 ? "+" + mejor.dif : mejor.dif) + " en juegos", 80, y + 138, "600", 34, LIMA);
-      y += 250;
+      linea(y); y += 52;
+      txt("MEJOR PAREJA", 80, y, "700", 28, GRIS);
+      txt(nombrePareja(mejor.ids), 80, y + 74, "800", 60, BLANCO);
+      txt(mejor.g + "-" + mejor.p + " en partidos · " + (mejor.dif > 0 ? "+" + mejor.dif : mejor.dif) + " en juegos", 80, y + 128, "600", 32, LIMA);
+      y += 190;
     }
     let apr = null;
     ps.forEach(p => {
@@ -1070,14 +1116,33 @@ function compartirCronica(j, pts) {
     });
     if (apr) {
       const p = apr.p;
-      txt("PARTIDO MÁS APRETADO", 80, y, "700", 30, GRIS);
-      txt(nombrePareja(p.a) + " vs " + nombrePareja(p.b), 80, y + 74, "800", 46, BLANCO);
-      txt(p.sets.map(st => st[0] + "-" + st[1]).join("   "), 80, y + 140, "800", 56, LIMA);
+      linea(y); y += 52;
+      txt("PARTIDO MÁS APRETADO", 80, y, "700", 28, GRIS);
+      y += 62;
+      [[p.a, 0], [p.b, 1]].forEach(([ids2, i]) => {
+        const sg = p.sets.filter(st => st[i] > st[1 - i]).length;
+        const gana = sg * 2 > p.sets.length;
+        txt(nombrePareja(ids2), 80, y, "800", 40, gana ? BLANCO : "#c9d6d0");
+        txt(p.sets.map(st => st[i]).join("  "), 1000, y, "800", 44, gana ? LIMA : GRIS, "right");
+        y += 56;
+      });
+      y += 6;
     }
   }
-  g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(80, 1210); g.lineTo(1000, 1210); g.stroke();
-  txt("soymanuelosorio.github.io/padel-domingos", 80, 1270, "600", 28, GRIS);
+
+  if (ids.length) {
+    linea(y + 10); y += 66;
+    txt("JUEGOS DEL DÍA", 80, y, "700", 28, GRIS);
+    y += 56;
+    ids.forEach(id => {
+      txt(nombre(id), 80, y, "700", 34, BLANCO);
+      txt(String(pts[id]), 1000, y, "800", 34, LIMA, "right");
+      y += 46;
+    });
+  }
+
+  linea(1215);
+  txt("soymanuelosorio.github.io/padel-domingos", 80, 1272, "600", 28, GRIS);
 
   cv.toBlob(async (blob) => {
     if (!blob) { toast("No se pudo crear la imagen"); return; }
@@ -1145,6 +1210,48 @@ function insigniasLogradas() {
       const v = metricasInsignias(id)[fam] || 0;
       def.niveles.forEach(niv => { if (v >= niv) out.push({ id, fam, niv, nombre: def.nombre + " " + niv }); });
     });
+  });
+  return out;
+}
+
+/* ---------- récords del grupo ---------- */
+function recordsGrupo() {
+  const out = [];
+  let largo = null, remontada = null;
+  jornadasOrden(S.datos.jornadas).forEach(j => (j.partidos || []).forEach(p => {
+    const juegos = p.sets.reduce((a, st) => a + st[0] + st[1], 0);
+    if (!largo || juegos > largo.juegos) largo = { juegos, p, j };
+    const sgA = p.sets.filter(st => st[0] > st[1]).length;
+    const ganaA = sgA * 2 > p.sets.length;
+    const perdedorInicio = p.sets[0][0] > p.sets[0][1] ? "b" : "a";
+    const gana = ganaA ? "a" : "b";
+    if (perdedorInicio !== gana) {
+      const setsAbajo = p.sets.filter(st => (gana === "a" ? st[0] > st[1] : st[1] > st[0])).length;
+      if (!remontada || setsAbajo > remontada.setsAbajo) remontada = { setsAbajo, p, j, gana };
+    }
+  }));
+  if (largo) out.push({
+    titulo: "Partido más largo",
+    detalle: nombrePareja(largo.p.a) + " vs " + nombrePareja(largo.p.b) + " · " + fechaLarga(largo.j.fecha),
+    valor: String(largo.juegos), unidad: "juegos"
+  });
+  if (remontada) {
+    const ids = remontada.gana === "a" ? remontada.p.a : remontada.p.b;
+    out.push({
+      titulo: "Mayor remontada",
+      detalle: nombrePareja(ids) + " perdían el primer set · " + fechaLarga(remontada.j.fecha),
+      valor: remontada.p.sets.map(st => st[0] + "-" + st[1]).join(" "), unidad: "marcador"
+    });
+  }
+  let racha = null;
+  Object.keys(S.stats.porJugador || {}).forEach(id => {
+    const r = rachaJugador(id);
+    if (!racha || r.mejor > racha.mejor) racha = { id, mejor: r.mejor };
+  });
+  if (racha && racha.mejor > 0) out.push({
+    titulo: "Racha más larga",
+    detalle: nombre(racha.id) + " ganando todos sus partidos",
+    valor: String(racha.mejor), unidad: racha.mejor === 1 ? "domingo" : "domingos"
   });
   return out;
 }
