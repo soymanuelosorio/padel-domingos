@@ -217,3 +217,16 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .insig.off .badge-svg{filter:saturate(.15)}
 .insig.off b{color:#7d8f87}
 @media (max-width:340px){.insig-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* cara a cara y records */
+.cc-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;align-items:center;gap:4px;padding:8px 10px;border-top:1px solid var(--line);font-size:12px;text-align:center}
+.cc-row:first-child{border-top:0}
+.cc-head{font-size:10.5px;color:#7a8b83;font-weight:700}
+.cc-row b{text-align:left;font-size:12px}
+.cc-self{color:#c3cec9}
+.cc-row .up{color:#0f3d2e;font-weight:700}
+.cc-row .down{color:#8a2b20}
+.rec-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+.rec-row b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em}
+.rec-row span{display:block;font-size:10.5px;color:#6b7f77;line-height:1.25;margin-top:2px}
+.rk.par .big em{font-size:9.5px}
