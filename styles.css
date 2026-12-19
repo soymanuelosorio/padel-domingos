@@ -185,10 +185,11 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 @media (prefers-reduced-motion: reduce){.pliegue[open] > *:not(summary){animation:none}.pliegue summary::after{transition:none}}
 
 /* avatares y ficha */
-.av{width:28px;height:28px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:-8px;margin-right:8px}
+.av{width:28px;height:28px;border-radius:50%;object-fit:cover;display:inline-block;flex:0 0 auto}
 .av-t{display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;line-height:1}
 .av-lg{width:64px;height:64px;border-radius:50%;font-size:26px;margin-right:0;vertical-align:0}
 .ficha-top{display:flex;align-items:center;gap:14px}
 .ficha-nom{display:block;font-size:17px;line-height:1.2}
-.who b{display:flex;align-items:center;gap:0}
+.nom-row{display:flex;align-items:center;gap:8px}
+.nom-row .av{margin-right:0}
 .tabs a{font-size:10.5px}
