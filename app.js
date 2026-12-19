@@ -195,6 +195,21 @@ function vistaJornada(id) {
   });
   app.appendChild(card);
 
+  const cr = cronica(j, pts);
+  if (cr) {
+    app.appendChild(el("div", "sec", "Crónica del domingo"));
+    const cc2 = el("div", "card cronica");
+    cc2.innerHTML = `<ul class="cron">${cr.lineas.map(l => `<li>${l}</li>`).join("")}</ul>
+      <button class="btn alt" id="copiar-cronica">Copiar crónica</button>`;
+    app.appendChild(cc2);
+    $("#copiar-cronica").onclick = () => {
+      const txt = cr.texto;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => toast("Crónica copiada")).catch(() => toast("No se pudo copiar"));
+      } else { toast("No se pudo copiar"); }
+    };
+  }
+
   if (j.partidos && j.partidos.length) {
     app.appendChild(el("div", "sec", "Partidos"));
     const pc = el("div", "card pad0");
@@ -617,6 +632,7 @@ function editorJornada(pre) {
     const est = $("#estado");
     if (est) { est.className = "estado"; est.textContent = "Guardando…"; }
     $("#guardar").disabled = true; $("#guardar").textContent = "Guardando…";
+    const antesInsig = insigniasLogradas();
     const r = await guardarJornada(jornada).catch(() => null);
     $("#guardar").disabled = false; $("#guardar").textContent = "Guardar jornada";
     if (r && r.ok) {
@@ -627,7 +643,17 @@ function editorJornada(pre) {
         if (est) { est.className = "estado ok"; est.textContent = "Guardado ✓"; }
         confeti();
         toast("Jornada guardada");
-        if (r.datos) { S.datos = r.datos; S.stats = calcular(S.datos); }
+        if (r.datos) {
+          S.datos = r.datos; S.stats = calcular(S.datos);
+          const clave = x => x.id + "|" + x.fam + "|" + x.niv;
+          const yaEstaban = new Set(antesInsig.map(clave));
+          S.nuevas = insigniasLogradas().filter(x => !yaEstaban.has(clave(x)))
+            .map(x => ({ nombre: x.nombre, jugador: nombre(x.id) }));
+          draft.length = 0;
+          const nueva = (r.datos.jornadas || []).slice(-1)[0];
+          setTimeout(() => { location.hash = nueva ? "#/jornada/" + nueva.id : "#/jornadas"; }, 900);
+          return;
+        }
         setTimeout(() => { location.hash = "#/jornadas"; }, 900); return;
       }
     } else {
@@ -974,6 +1000,62 @@ function rachaJugador(id) {
   });
   const enCurso = actual;
   return { mejor, enCurso, corte };
+}
+
+/* ---------- crónica del domingo ---------- */
+function cronica(j, pts) {
+  const ids = Object.keys(pts || {}).sort((a, b) => pts[b] - pts[a]);
+  if (!ids.length) return null;
+  const lineas = [], texto = [];
+  const g = ids[0];
+  lineas.push(`<b>Ganador del domingo:</b> ${esc(nombre(g))}, ${pts[g]} juegos.`);
+  texto.push("Ganador del domingo: " + nombre(g) + ", " + pts[g] + " juegos.");
+  const ps = j.partidos || [];
+  if (ps.length) {
+    const parejas = {};
+    ps.forEach(p => [["a", 0], ["b", 1]].forEach(([k, i]) => {
+      const key = p[k].slice().sort().join("|");
+      const r = parejas[key] || (parejas[key] = { ids: p[k], g: 0, p: 0, dif: 0 });
+      const sg = p.sets.filter(st => st[i] > st[1 - i]).length;
+      const sp = p.sets.length - sg;
+      if (sg > sp) r.g++; else r.p++;
+      p.sets.forEach(st => { r.dif += st[i] - st[1 - i]; });
+    }));
+    const mejor = Object.values(parejas).sort((a, b) => (b.g - b.p) - (a.g - a.p) || b.dif - a.dif)[0];
+    if (mejor) {
+      lineas.push(`<b>Mejor pareja:</b> ${esc(nombrePareja(mejor.ids))}, ${mejor.g}-${mejor.p} en partidos y ${mejor.dif > 0 ? "+" + mejor.dif : mejor.dif} en juegos.`);
+      texto.push("Mejor pareja: " + nombrePareja(mejor.ids) + ", " + mejor.g + "-" + mejor.p + " en partidos.");
+    }
+    let apretado = null;
+    ps.forEach(p => {
+      const dif = Math.abs(p.sets.reduce((a, st) => a + st[0] - st[1], 0));
+      if (!apretado || dif < apretado.dif) apretado = { p, dif };
+    });
+    if (apretado) {
+      const p = apretado.p;
+      const marc = p.sets.map(st => st[0] + "-" + st[1]).join(" ");
+      lineas.push(`<b>Partido más apretado:</b> ${esc(nombrePareja(p.a))} vs ${esc(nombrePareja(p.b))}, ${marc}.`);
+      texto.push("Partido más apretado: " + nombrePareja(p.a) + " vs " + nombrePareja(p.b) + ", " + marc + ".");
+    }
+  }
+  const nuevas = S.nuevas || [];
+  if (nuevas.length) {
+    lineas.push(`<b>Insignias nuevas:</b> ${nuevas.map(n => esc(n.nombre) + " de " + esc(n.jugador)).join(" · ")}.`);
+    texto.push("Insignias nuevas: " + nuevas.map(n => n.nombre + " de " + n.jugador).join(", ") + ".");
+  }
+  return { lineas, texto: texto.join("\n") };
+}
+
+function insigniasLogradas() {
+  const out = [];
+  Object.keys(INSIG).forEach(fam => {
+    const def = INSIG[fam];
+    Object.keys(S.stats.porJugador || {}).forEach(id => {
+      const v = metricasInsignias(id)[fam] || 0;
+      def.niveles.forEach(niv => { if (v >= niv) out.push({ id, fam, niv, nombre: def.nombre + " " + niv }); });
+    });
+  });
+  return out;
 }
 
 /* ---------- insignias ---------- */
