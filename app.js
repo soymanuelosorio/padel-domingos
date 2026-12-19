@@ -113,7 +113,7 @@ function vistaRanking() {
     const falta = arriba == null ? "" : `<i class="falta">a ${n2(arriba - s.promPartido)} de ${esc(fijos[i - 1].nombre)}</i>`;
     card.appendChild(el("a", "rk", `
       <div class="pos">${i + 1}</div>
-      <div class="who"><b>${esc(j.nombre)}</b>
+      <div class="who"><b>${avatarHTML(j.id)}${esc(j.nombre)}</b>
         <span>${s.pf} a favor · ${s.pc} contra · <b class="${bal}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span>
       </div>
       <div class="big">${n2(s.promPartido)}<em>juegos/partido</em>${falta}</div>`));
@@ -133,7 +133,7 @@ function vistaRanking() {
       const s = st[j.id];
       c2.appendChild(el("a", "rk", `
         <div class="pos">${i + 1}</div>
-        <div class="who"><b>${esc(j.nombre)}</b><span class="tag">INVITADO</span>
+        <div class="who"><b>${avatarHTML(j.id)}${esc(j.nombre)}</b><span class="tag">INVITADO</span>
           <span>${s.pf} a favor · ${s.pc} contra · ${s.partidos} partidos</span></div>
         <div class="big">${n2(s.promPartido)}<em>juegos/partido</em></div>`));
       c2.lastChild.href = "#/jugador/" + j.id;
@@ -190,7 +190,7 @@ function vistaJornada(id) {
   const ids = Object.keys(pts).sort((a, b) => pts[b] - pts[a]);
   ids.forEach(id => {
     card.appendChild(el("div", "rk", `
-      <div class="who"><b>${esc(nombre(id))}</b></div>
+      <div class="who"><b>${avatarHTML(id)}${esc(nombre(id))}</b></div>
       <div class="big">${pts[id]}<em>juegos</em></div>`));
   });
   app.appendChild(card);
@@ -263,6 +263,18 @@ function vistaJugador(id) {
   if (!s) { app.appendChild(el("div", "empty", "Sin datos de ese jugador.")); return; }
 
   app.appendChild(el("div", "sec", esc(j.nombre) + (j.tipo !== "fijo" ? ' <span class="tag">INVITADO</span>' : "")));
+  const ficha = el("div", "card ficha");
+  const datosFicha = [];
+  if (j.altura) datosFicha.push(j.altura + " cm");
+  if (j.peso) datosFicha.push(j.peso + " kg");
+  if (j.lado) datosFicha.push("lado " + j.lado);
+  if (j.categoria) datosFicha.push(j.categoria);
+  ficha.innerHTML = `<div class="ficha-top">${avatarHTML(j.id, "av av-lg")}
+    <div><b class="ficha-nom">${esc(j.completo || j.nombre)}</b>
+      <span class="muted small">${datosFicha.length ? esc(datosFicha.join(" · ")) : "Sin ficha todavía"}</span></div></div>
+    <button class="btn alt" id="editar-ficha" style="margin-top:12px">Editar ficha</button>`;
+  app.appendChild(ficha);
+  $("#editar-ficha").onclick = () => { location.hash = "#/mi-perfil/" + j.id; };
   const g = el("div", "grid");
   g.appendChild(el("div", "stat", `<b>${n2(s.promPartido)}</b><span>Juegos por partido</span>`));
   g.appendChild(el("div", "stat", `<b>${n2(s.promSet)}</b><span>Juegos por set</span>`));
@@ -566,6 +578,22 @@ function editorJornada(pre) {
 }
 
 
+
+/* ---------- avatares ---------- */
+const AV_COL = ["#0f3d2e", "#b8791f", "#2f6f8f", "#7a4b8f", "#8a4b3f", "#3f6f4b"];
+function colorDe(id) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+  return AV_COL[h % AV_COL.length];
+}
+function avatarHTML(id, cls) {
+  const j = jugador(id);
+  const c = cls || "av";
+  if (j && j.foto) return `<img class="${c}" src="${esc(j.foto)}" alt="${esc(j.nombre)}">`;
+  const ini = (j && j.nombre ? j.nombre : "?").trim().charAt(0).toUpperCase();
+  return `<span class="${c} av-t" style="background:${colorDe(id)}">${esc(ini)}</span>`;
+}
+
 /* ---------- microinteracciones ---------- */
 function sinMovimiento() {
   return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -792,6 +820,87 @@ function vistaCruces() {
   recomputar();
 }
 
+
+/* ---------- vista: mi perfil ---------- */
+function vistaMiPerfil(id) {
+  marcarTab("mi-perfil");
+  const app = $("#app"); app.innerHTML = "";
+  const fijos = S.datos.jugadores;
+  const quien = id || (fijos[0] && fijos[0].id);
+
+  app.appendChild(el("div", "sec", "Mi perfil"));
+  const cardQ = el("div", "card");
+  cardQ.innerHTML = `<label>¿Quién eres?</label><div class="chips" id="quien"></div>`;
+  app.appendChild(cardQ);
+  const card = el("div", "card");
+  app.appendChild(card);
+
+  function pintarQuien() {
+    const c = $("#quien"); c.innerHTML = "";
+    fijos.forEach(j => {
+      const b = el("button", "chip" + (j.id === quien ? " on" : ""), esc(j.nombre));
+      b.onclick = () => { location.hash = "#/mi-perfil/" + j.id; };
+      c.appendChild(b);
+    });
+  }
+
+  function pintarForm() {
+    const j = jugador(quien);
+    card.innerHTML = `<div class="ficha-top">${avatarHTML(j.id, "av av-lg")}
+      <div><b class="ficha-nom">${esc(j.completo || j.nombre)}</b>
+        <span class="muted small">Estás editando la ficha de ${esc(j.nombre)}</span></div></div>
+      <label for="altura">Altura (cm)</label><input id="altura" type="tel" inputmode="numeric" value="${j.altura || ""}" placeholder="178">
+      <label for="peso">Peso (kg)</label><input id="peso" type="tel" inputmode="numeric" value="${j.peso || ""}" placeholder="78">
+      <label for="lado">Lado de juego</label>
+      <select id="lado">
+        <option value="">Sin definir</option>
+        <option value="revés"${j.lado === "revés" ? " selected" : ""}>Revés</option>
+        <option value="drive"${j.lado === "drive" ? " selected" : ""}>Drive</option>
+        <option value="indiferente"${j.lado === "indiferente" ? " selected" : ""}>Indiferente</option>
+      </select>
+      <label for="categoria">Categoría</label><input id="categoria" type="text" value="${esc(j.categoria || "")}" placeholder="4ª">
+      <div id="estado" class="estado" hidden></div>
+      <button class="btn" id="guardar-ficha">Guardar ficha</button>`;
+    $("#guardar-ficha").onclick = async () => {
+      const est = $("#estado");
+      const perfil = {
+        altura: $("#altura").value.trim(), peso: $("#peso").value.trim(),
+        lado: $("#lado").value, categoria: $("#categoria").value.trim()
+      };
+      est.hidden = false; est.className = "estado"; est.textContent = "Guardando…";
+      const r = await guardarPerfilRemoto(quien, perfil).catch(() => null);
+      if (r && r.ok) {
+        if (r.datos) { S.datos = r.datos; S.stats = calcular(S.datos); }
+        else Object.assign(jugador(quien), perfil);
+        est.className = "estado ok"; est.textContent = "Ficha guardada ✓";
+        confeti();
+        pintarForm();
+      } else {
+        est.className = "estado error";
+        est.textContent = (r && r.error) || "No se pudo guardar. Revisa la conexión e intenta otra vez.";
+      }
+    };
+  }
+
+  async function guardarPerfilRemoto(pid, perfil) {
+    const api = (window.CONFIG && window.CONFIG.API_URL) || "";
+    if (!api) {
+      const j = jugador(pid);
+      Object.assign(j, perfil);
+      localStorage.setItem("padel_fichas", JSON.stringify(S.datos.jugadores));
+      return { ok: true, local: true };
+    }
+    const r = await fetch(api, {
+      method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "perfil", id: pid, perfil })
+    });
+    return await r.json();
+  }
+
+  pintarQuien();
+  pintarForm();
+}
+
 /* ---------- router ---------- */
 function ruta() {
   const h = location.hash || "#/ranking";
@@ -803,6 +912,7 @@ function ruta() {
   else if (v === "jugadores") vistaJugadores();
   else if (v === "jugador") vistaJugador(id);
   else if (v === "cruces") vistaCruces();
+  else if (v === "mi-perfil") vistaMiPerfil(id);
   else vistaRanking();
   animar($("#app"));
   pintarFalta();
