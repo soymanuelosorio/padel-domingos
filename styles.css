@@ -205,3 +205,15 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .avwrap .av{position:absolute;inset:0;width:100%;height:100%}
 .avwrap .av-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:1}
 .foto-row .avwrap{width:64px;height:64px}
+
+/* insignias */
+.insigs{padding:14px}
+.insig-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.insig-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px}
+.insig{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0}
+.insig .badge-svg{width:44px;height:44px;display:block}
+.insig b{font-size:11px;line-height:1.2;font-weight:700;color:#12211b}
+.insig span{font-size:10px;line-height:1.25;color:#6b7f77}
+.insig.off .badge-svg{filter:saturate(.15)}
+.insig.off b{color:#7d8f87}
+@media (max-width:340px){.insig-grid{grid-template-columns:repeat(2,1fr)}}
