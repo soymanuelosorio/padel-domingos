@@ -859,12 +859,12 @@ function vistaCruces() {
 /* ---------- insignias ---------- */
 const INSIG = {
   domingos: { nombre: "Domingos", col: "#0f3d2e", col2: "#7ac943", niveles: [1, 5, 10, 25], unidad: "domingos", glyph: "M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z" },
-  juegos:   { nombre: "Juegos", col: "#1f5f8f", col2: "#63b3e8", niveles: [50, 100, 250], unidad: "juegos ganados", glyph: "M4 20V9M10 20V4M16 20v-7M22 20H2" },
-  partidos: { nombre: "Partidos", col: "#8a5a12", col2: "#e0a83c", niveles: [1, 10, 25], unidad: "partidos ganados", glyph: "M7 4h10v3a5 5 0 0 1-10 0zM12 12v5M8 21h8" },
-  parejas:  { nombre: "Parejas", col: "#5b3f8f", col2: "#a98be0", niveles: [1, 3, 5], unidad: "parejas distintas", glyph: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 2.7-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M21 20c0-2.4-1.5-4.2-3.6-4.8" },
+  juegos:   { nombre: "Juegos", col: "#1f5f8f", col2: "#63b3e8", niveles: [50, 100, 250], unidad: "juegos", glyph: "M4 20V9M10 20V4M16 20v-7M22 20H2" },
+  partidos: { nombre: "Partidos", col: "#8a5a12", col2: "#e0a83c", niveles: [1, 10, 25], unidad: "partidos", glyph: "M7 4h10v3a5 5 0 0 1-10 0zM12 12v5M8 21h8" },
+  parejas:  { nombre: "Parejas", col: "#5b3f8f", col2: "#a98be0", niveles: [1, 3, 5], unidad: "parejas", glyph: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 2.7-5 6-5s6 2 6 5M17 11a3 3 0 1 0 0-6M21 20c0-2.4-1.5-4.2-3.6-4.8" },
   remontadas:{ nombre: "Remontadas", col: "#8a2b20", col2: "#e07a5f", niveles: [1, 3], unidad: "remontadas", glyph: "M4 17l5-6 3 3 6-8M14 6h6v6" },
-  palizas:  { nombre: "Palizas", col: "#2f6f4b", col2: "#8fd6a8", niveles: [1, 5], unidad: "sets 4-0 ganados", glyph: "M5 5l6 6M19 5l-6 6M12 11v8M8 21h8" },
-  invicto:  { nombre: "Invicto del domingo", col: "#6b4b0f", col2: "#f0c65a", niveles: [1], unidad: "domingo ganando todo", glyph: "M12 2l2.9 6.3 6.9.9-5 4.8 1.2 6.8L12 17.5 6 20.8l1.2-6.8-5-4.8 6.9-.9z" }
+  palizas:  { nombre: "Palizas", col: "#2f6f4b", col2: "#8fd6a8", niveles: [1, 5], unidad: "sets 4-0", glyph: "M5 5l6 6M19 5l-6 6M12 11v8M8 21h8" },
+  invicto:  { nombre: "Invicto del domingo", col: "#6b4b0f", col2: "#f0c65a", niveles: [1], unidad: "domingos", glyph: "M12 2l2.9 6.3 6.9.9-5 4.8 1.2 6.8L12 17.5 6 20.8l1.2-6.8-5-4.8 6.9-.9z" }
 };
 
 function metricasInsignias(id) {
@@ -945,7 +945,7 @@ function vistaInsignias(id) {
     const falta = Math.max(0, x.meta - x.valor);
     d.innerHTML = `${svgInsignia(x.fam, x.nivel, x.tiene)}
       <b>${esc(f.nombre)} ${x.nivel}</b>
-      <span>${x.tiene ? "conseguida" : "faltan " + (x.meta - x.valor) + " " + esc(f.unidad)}</span>`;
+      <span>${x.tiene ? "conseguida" : x.valor + " de " + x.meta + " " + esc(f.unidad)}</span>`;
     d.title = f.nombre + " " + x.nivel + ": " + (x.tiene ? "conseguida" : "llevas " + x.valor + " de " + x.meta);
     grid.appendChild(d);
   });
