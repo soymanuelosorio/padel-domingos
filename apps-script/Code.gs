@@ -25,8 +25,8 @@ function doPost(e) {
   if (!body.jornada) return json({ ok: false, error: "Falta la jornada" });
   var err = validar(body.jornada);
   if (err) return json({ ok: false, error: err });
-  guardarJornada(body.jornada);
-  return json({ ok: true, datos: leerDatos() });
+  var idGuardado = guardarJornada(body.jornada);
+  return json({ ok: true, id: idGuardado, datos: leerDatos() });
 }
 
 function colNivel() {
@@ -91,14 +91,36 @@ function validar(j) {
   return null;
 }
 
+function buscarFilaJornada(sh, id, fecha) {
+  var v = sh.getDataRange().getValues();
+  var wantId = String(id).trim();
+  var wantFecha = fecha ? String(fecha).trim() : "";
+  for (var i = 1; i < v.length; i++) {
+    if (normId(v[i][0]) === wantId) return i + 1;
+    if (wantFecha && normId(v[i][1]) === wantFecha) return i + 1;
+  }
+  return 0;
+}
+
+/** Guarda o actualiza: si la jornada ya existe (mismo id o misma fecha), sobrescribe esa fila. */
 function guardarJornada(j) {
   var sh = hoja("jornadas");
   var id = j.id ? String(j.id) : (j.fecha ? String(j.fecha) : "sf-" + Utilities.formatDate(new Date(), "America/Bogota", "yyyyMMdd-HHmmss"));
-  var row = sh.getLastRow() + 1;
-  sh.getRange(row, 1, 1, 7).setValues([[id, j.fecha || "", j.etiqueta || "", j.corto || "", j.nota || "",
-    JSON.stringify(j.totales || {}), JSON.stringify(j.partidos || [])]]);
-  sh.getRange(row, 1).setNumberFormat("@").setValue(id);
-  sh.getRange(row, 2).setNumberFormat("@").setValue(j.fecha || "");
+  var fila = buscarFilaJornada(sh, id, j.fecha);
+  var etiqueta = j.etiqueta, corto = j.corto, nota = j.nota, totales = j.totales, partidos = j.partidos;
+  if (fila) {
+    var prev = sh.getRange(fila, 1, 1, 7).getValues()[0];
+    if (etiqueta == null) etiqueta = prev[2];
+    if (corto == null) corto = prev[3];
+    if (nota == null) nota = prev[4];
+    if (totales == null) totales = parse(prev[5]);
+  } else {
+    fila = sh.getLastRow() + 1;
+  }
+  sh.getRange(fila, 1, 1, 7).setValues([[id, j.fecha || "", etiqueta || "", corto || "", nota || "",
+    JSON.stringify(totales || {}), JSON.stringify(partidos || [])]]);
+  sh.getRange(fila, 1).setNumberFormat("@").setValue(id);
+  sh.getRange(fila, 2).setNumberFormat("@").setValue(j.fecha || "");
   return id;
 }
 
