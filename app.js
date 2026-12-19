@@ -215,6 +215,21 @@ function vistaJornada(id) {
   } else {
     app.appendChild(el("div", "note", "De esta jornada solo quedaron los totales en el papel, sin el detalle de los partidos."));
   }
+  if (j.partidos && j.partidos.length) {
+    let mejor = null;
+    j.partidos.forEach(p => {
+      [["a", 0], ["b", 1]].forEach(([k, i]) => {
+        const sg = p.sets.filter(st => st[i] > st[1 - i]).length;
+        const sp = p.sets.length - sg;
+        if (sg <= sp) return;
+        const pf = p.sets.reduce((x, st) => x + st[i], 0);
+        const pc = p.sets.reduce((x, st) => x + st[1 - i], 0);
+        const r = { ids: p[k], dif: pf - pc, pf, pc, sets: sg + "-" + sp };
+        if (!mejor || r.dif > mejor.dif) mejor = r;
+      });
+    });
+    if (mejor) app.appendChild(el("div", "note", `Mejor pareja del día: ${esc(nombrePareja(mejor.ids))}, ${mejor.sets} en sets y ${mejor.pf}-${mejor.pc} en juegos.`));
+  }
   if (j.nota) app.appendChild(el("div", "note", esc(j.nota)));
 
   const acc = el("div", "acciones");
@@ -243,6 +258,42 @@ function vistaJugadores() {
   const app = $("#app"); app.innerHTML = "";
   app.appendChild(el("div", "sec", "Jugadores"));
   const card = el("div", "card pad0");
+  const parejas = statsParejas();
+  if (parejas.length) {
+    app.appendChild(el("div", "sec", "Parejas"));
+    const cp = el("div", "card pad0");
+    parejas.slice(0, 8).forEach(r => {
+      const dif = r.gan - r.per;
+      cp.appendChild(el("div", "rk par", `
+        <div class="who"><div class="nom-row"><b>${esc(nombrePareja(r.ids))}</b></div>
+          <span>${r.pf} juegos a favor · ${r.pc} contra</span></div>
+        <div class="big">${r.gan}-${r.per}<em>${dif > 0 ? "+" + dif : dif} de balance</em></div>`));
+    });
+    app.appendChild(cp);
+    app.appendChild(el("p", "muted small", "Solo cuenta los partidos con detalle. Una fila por dupla, ordenadas por balance."));
+  }
+
+  const cc = caraACara();
+  if (cc.jugadores.length > 1) {
+    app.appendChild(el("div", "sec", "Cara a cara"));
+    const tabla = el("div", "card pad0");
+    let html = `<div class="cc-row cc-head"><span></span>${cc.jugadores.map(j => `<span>${esc(j.nombre)}</span>`).join("")}</div>`;
+    cc.jugadores.forEach(a => {
+      html += `<div class="cc-row"><b>${esc(a.nombre)}</b>`;
+      cc.jugadores.forEach(b => {
+        if (a.id === b.id) { html += `<span class="cc-self">·</span>`; return; }
+        const v = cc.m[a.id][b.id];
+        const cls = v.g > v.p ? "up" : (v.g < v.p ? "down" : "");
+        html += `<span class="${cls}">${v.g}-${v.p}</span>`;
+      });
+      html += `</div>`;
+    });
+    tabla.innerHTML = html;
+    app.appendChild(tabla);
+    app.appendChild(el("p", "muted small", "Ganados-perdidos de cada uno contra cada uno, en los partidos con detalle."));
+  }
+
+  app.appendChild(el("div", "sec", "Jugadores"));
   S.datos.jugadores.forEach(j => {
     const s = S.stats.porJugador[j.id] || {};
     const row = el("a", "rk", `
@@ -263,6 +314,14 @@ function vistaJugador(id) {
   if (!s) { app.appendChild(el("div", "empty", "Sin datos de ese jugador.")); return; }
 
   app.appendChild(el("div", "sec", esc(j.nombre) + (j.tipo !== "fijo" ? ' <span class="tag">INVITADO</span>' : "")));
+  const r = rachaJugador(id);
+  const setsGan = s.setsGan || 0, setsTot = s.sets || 0;
+  const cardR = el("div", "card rec");
+  cardR.innerHTML = `<div class="rec-row"><div><b>${s.partGan || 0}-${(s.partidos || 0) - (s.partGan || 0)}</b><span>partidos ganados-perdidos</span></div>
+    <div><b>${setsGan}-${setsTot - setsGan}</b><span>sets</span></div>
+    <div><b>${r.mejor}</b><span>${r.mejor === 1 ? "domingo invicto seguido" : "domingos invictos seguidos"}</span></div></div>
+    <p class="muted small" style="margin:8px 0 0">${r.enCurso > 0 ? "Racha viva: " + r.enCurso + (r.enCurso === 1 ? " domingo" : " domingos") + " seguidos ganando." : (r.corte ? "Racha cortada el " + fechaLarga(r.corte.fecha) + "." : "Todavía sin racha de domingos ganando.")}</p>`;
+  app.appendChild(cardR);
   const ficha = el("div", "card ficha");
   const datosFicha = [];
   if (j.altura) datosFicha.push(j.altura + " cm");
@@ -855,6 +914,62 @@ function vistaCruces() {
 }
 
 
+
+
+/* ---------- parejas, cara a cara y rachas ---------- */
+function statsParejas() {
+  const map = new Map();
+  S.datos.jornadas.forEach(j => (j.partidos || []).forEach(p => {
+    [["a", 0], ["b", 1]].forEach(([k, i]) => {
+      const ids = p[k].slice().sort();
+      const key = ids.join("|");
+      const r = map.get(key) || { ids, gan: 0, per: 0, pf: 0, pc: 0, partidos: 0 };
+      const sg = p.sets.filter(st => st[i] > st[1 - i]).length;
+      const sp = p.sets.length - sg;
+      if (sg > sp) r.gan++; else r.per++;
+      p.sets.forEach(st => { r.pf += st[i]; r.pc += st[1 - i]; });
+      r.partidos++;
+      map.set(key, r);
+    });
+  }));
+  return [...map.values()].sort((a, b) => (b.gan - b.per) - (a.gan - a.per) || b.pf - a.pf);
+}
+
+function caraACara() {
+  const jugadores = S.datos.jugadores.filter(j => S.stats.porJugador[j.id] && S.stats.porJugador[j.id].partidos);
+  const m = {};
+  jugadores.forEach(a => { m[a.id] = {}; jugadores.forEach(b => { if (a.id !== b.id) m[a.id][b.id] = { g: 0, p: 0 }; }); });
+  S.datos.jornadas.forEach(j => (j.partidos || []).forEach(p => {
+    const aWon = p.sets.filter(st => st[0] > st[1]).length > p.sets.filter(st => st[1] > st[0]).length;
+    p.a.forEach(ia => p.b.forEach(ib => {
+      if (!m[ia] || !m[ia][ib]) return;
+      if (aWon) { m[ia][ib].g++; m[ib][ia].p++; } else { m[ia][ib].p++; m[ib][ia].g++; }
+    }));
+  }));
+  return { jugadores, m };
+}
+
+function rachaJugador(id) {
+  const doms = jornadasOrden(S.datos.jornadas).map(j => {
+    let g = 0, p = 0;
+    (j.partidos || []).forEach(m => {
+      const enA = m.a.indexOf(id) >= 0, enB = m.b.indexOf(id) >= 0;
+      if (!enA && !enB) return;
+      const i = enA ? 0 : 1;
+      const sg = m.sets.filter(st => st[i] > st[1 - i]).length;
+      const sp = m.sets.length - sg;
+      if (sg > sp) g++; else p++;
+    });
+    return { j, g, p };
+  }).filter(x => x.g + x.p > 0);
+  let mejor = 0, actual = 0, corte = null;
+  doms.forEach(x => {
+    if (x.g > 0 && x.p === 0) { actual++; if (actual > mejor) mejor = actual; }
+    else { if (actual > 0 && !corte) corte = x.j; actual = 0; }
+  });
+  const enCurso = actual;
+  return { mejor, enCurso, corte };
+}
 
 /* ---------- insignias ---------- */
 const INSIG = {
