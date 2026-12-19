@@ -582,8 +582,11 @@ function editorJornada(pre) {
 /* ---------- avatares ---------- */
 const AV_COL = ["#0f3d2e", "#b8791f", "#2f6f8f", "#7a4b8f", "#8a4b3f", "#3f6f4b"];
 function colorDe(id) {
+  const lista = (S.datos && S.datos.jugadores) || [];
+  const i = lista.findIndex(j => j.id === id);
+  if (i >= 0) return AV_COL[i % AV_COL.length];
   let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+  for (let k = 0; k < id.length; k++) h = (h * 31 + id.charCodeAt(k)) % 997;
   return AV_COL[h % AV_COL.length];
 }
 function comprimirFoto(file, lado) {
