@@ -39,7 +39,7 @@ main{padding:14px 14px 8px;max-width:640px;margin:0 auto}
 .rk:first-child .pos{background:var(--lime);color:var(--green)}
 .who{flex:1;min-width:0}
 .who b{font-size:15px}
-.who span{display:block;font-size:12px;color:var(--ink2);margin-top:2px}
+.who>span{display:block;font-size:12px;color:var(--ink2);margin-top:2px}
 .big{font-size:20px;font-weight:800;letter-spacing:-.03em;text-align:right;line-height:1.05}
 .big em{display:block;font-style:normal;font-size:10px;font-weight:600;color:var(--ink2);letter-spacing:.02em;margin-top:3px}
 .who .tag,.tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--lime2);color:var(--green);margin-left:6px;vertical-align:1px}
@@ -190,6 +190,12 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .av-lg{width:64px;height:64px;border-radius:50%;font-size:26px;margin-right:0;vertical-align:0}
 .ficha-top{display:flex;align-items:center;gap:14px}
 .ficha-nom{display:block;font-size:17px;line-height:1.2}
-.nom-row{display:flex;align-items:center;gap:8px}
-.nom-row .av{margin-right:0}
+.nom-row{display:flex;align-items:center;gap:8px;min-width:0}
+.nom-row b{font-size:15px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nom-row .av{margin:0;flex:0 0 auto}
 .tabs a{font-size:10.5px}
+
+/* foto en mi perfil */
+.foto-row{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
+.foto-btns{display:flex;flex-direction:column;gap:8px;flex:1}
+.foto-btns .btn{margin:0}
