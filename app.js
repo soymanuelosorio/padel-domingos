@@ -200,8 +200,10 @@ function vistaJornada(id) {
     app.appendChild(el("div", "sec", "Crónica del domingo"));
     const cc2 = el("div", "card cronica");
     cc2.innerHTML = `<ul class="cron">${cr.lineas.map(l => `<li>${l}</li>`).join("")}</ul>
-      <button class="btn alt" id="copiar-cronica">Copiar crónica</button>`;
+      <button class="btn" id="imagen-cronica">Compartir imagen</button>
+      <button class="btn alt" id="copiar-cronica">Copiar texto</button>`;
     app.appendChild(cc2);
+    $("#imagen-cronica").onclick = () => compartirCronica(j, pts);
     $("#copiar-cronica").onclick = () => {
       const txt = cr.texto;
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1019,6 +1021,76 @@ function rachaJugador(id) {
   });
   const enCurso = actual;
   return { mejor, enCurso, corte };
+}
+
+/* ---------- crónica como imagen ---------- */
+function compartirCronica(j, pts) {
+  const cv = document.createElement("canvas");
+  cv.width = 1080; cv.height = 1350;
+  const g = cv.getContext("2d");
+  const VERDE = "#0f3d2e", LIMA = "#c8f169", BLANCO = "#f4f7f5", GRIS = "#9fb6ad";
+  g.fillStyle = VERDE; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = LIMA; g.fillRect(0, 0, 1080, 14);
+  const F = (w, s) => w + " " + s + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+  const txt = (t, x, y, w, s, col, align) => { g.font = F(w, s); g.fillStyle = col; g.textAlign = align || "left"; g.fillText(t, x, y); };
+
+  txt("PÁDEL PITUKOS", 80, 130, "800", 40, LIMA);
+  txt(tituloJornada(j), 80, 210, "800", 62, BLANCO);
+
+  const ids = Object.keys(pts || {}).sort((a, b) => pts[b] - pts[a]);
+  let y = 330;
+  if (ids.length) {
+    txt("GANADOR DEL DOMINGO", 80, y, "700", 30, GRIS);
+    txt(nombre(ids[0]), 80, y + 90, "800", 84, BLANCO);
+    txt(pts[ids[0]] + " juegos", 1000, y + 90, "800", 56, LIMA, "right");
+    y += 200;
+  }
+  const ps = j.partidos || [];
+  if (ps.length) {
+    const parejas = {};
+    ps.forEach(p => [["a", 0], ["b", 1]].forEach(([k, i]) => {
+      const key = p[k].slice().sort().join("|");
+      const r = parejas[key] || (parejas[key] = { ids: p[k], g: 0, p: 0, dif: 0 });
+      const sg = p.sets.filter(st => st[i] > st[1 - i]).length;
+      const sp = p.sets.length - sg;
+      if (sg > sp) r.g++; else r.p++;
+      p.sets.forEach(st => { r.dif += st[i] - st[1 - i]; });
+    }));
+    const mejor = Object.values(parejas).sort((a, b) => (b.g - b.p) - (a.g - a.p) || b.dif - a.dif)[0];
+    if (mejor) {
+      txt("MEJOR PAREJA", 80, y, "700", 30, GRIS);
+      txt(nombrePareja(mejor.ids), 80, y + 78, "800", 64, BLANCO);
+      txt(mejor.g + "-" + mejor.p + " en partidos · " + (mejor.dif > 0 ? "+" + mejor.dif : mejor.dif) + " en juegos", 80, y + 138, "600", 34, LIMA);
+      y += 250;
+    }
+    let apr = null;
+    ps.forEach(p => {
+      const dif = Math.abs(p.sets.reduce((a, st) => a + st[0] - st[1], 0));
+      if (!apr || dif < apr.dif) apr = { p, dif };
+    });
+    if (apr) {
+      const p = apr.p;
+      txt("PARTIDO MÁS APRETADO", 80, y, "700", 30, GRIS);
+      txt(nombrePareja(p.a) + " vs " + nombrePareja(p.b), 80, y + 74, "800", 46, BLANCO);
+      txt(p.sets.map(st => st[0] + "-" + st[1]).join("   "), 80, y + 140, "800", 56, LIMA);
+    }
+  }
+  g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(80, 1210); g.lineTo(1000, 1210); g.stroke();
+  txt("soymanuelosorio.github.io/padel-domingos", 80, 1270, "600", 28, GRIS);
+
+  cv.toBlob(async (blob) => {
+    if (!blob) { toast("No se pudo crear la imagen"); return; }
+    const file = new File([blob], "cronica-" + (j.fecha || j.id) + ".png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Crónica del domingo" }); return; } catch (e) { /* el usuario canceló */ }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast("Imagen descargada");
+  }, "image/png");
 }
 
 /* ---------- crónica del domingo ---------- */
