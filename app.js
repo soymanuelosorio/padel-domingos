@@ -294,7 +294,7 @@ function vistaJugadores() {
   }
 
   app.appendChild(el("div", "sec", "Jugadores"));
-  S.datos.jugadores.forEach(j => {
+  S.datos.jugadores.filter(j => (S.stats.porJugador[j.id] || {}).partidos).forEach(j => {
     const s = S.stats.porJugador[j.id] || {};
     const row = el("a", "rk", `
       <div class="who"><b>${esc(j.nombre)}</b>${j.tipo !== "fijo" ? '<span class="tag">INVITADO</span>' : ""}
@@ -314,16 +314,6 @@ function vistaJugador(id) {
   if (!s) { app.appendChild(el("div", "empty", "Sin datos de ese jugador.")); return; }
 
   app.appendChild(el("div", "sec", esc(j.nombre) + (j.tipo !== "fijo" ? ' <span class="tag">INVITADO</span>' : "")));
-  const r = rachaJugador(id);
-  const ganD = s.partGan || 0, perD = Math.max(0, (s.detalle || 0) - ganD);
-  const sgD = s.setGanD || 0, spD = s.setPerD || 0;
-  const cardR = el("div", "card rec");
-  cardR.innerHTML = `<div class="rec-row"><div><b>${ganD}-${perD}</b><span>partidos ganados-perdidos</span></div>
-    <div><b>${sgD}-${spD}</b><span>sets ganados-perdidos</span></div>
-    <div><b>${r.mejor}</b><span>${r.mejor === 1 ? "domingo invicto seguido" : "domingos invictos seguidos"}</span></div></div>
-    <p class="muted small" style="margin:8px 0 0">${r.enCurso > 0 ? "Racha viva: " + r.enCurso + (r.enCurso === 1 ? " domingo" : " domingos") + " seguidos ganando." : (r.corte ? "Racha cortada el " + fechaLarga(r.corte.fecha) + "." : "Todavía sin racha de domingos ganando.")}</p>
-    <p class="muted small" style="margin:4px 0 0">Cuenta los partidos anotados con detalle; los domingos que solo tienen totales del papel no entran aquí.</p>`;
-  app.appendChild(cardR);
   const ficha = el("div", "card ficha");
   const datosFicha = [];
   if (j.altura) datosFicha.push(j.altura + " cm");
@@ -336,6 +326,16 @@ function vistaJugador(id) {
     <button class="btn alt" id="editar-ficha" style="margin-top:12px">Editar ficha</button>`;
   app.appendChild(ficha);
   $("#editar-ficha").onclick = () => { location.hash = "#/mi-perfil/" + j.id; };
+  const r = rachaJugador(id);
+  const ganD = s.partGan || 0, perD = Math.max(0, (s.detalle || 0) - ganD);
+  const sgD = s.setGanD || 0, spD = s.setPerD || 0;
+  const cardR = el("div", "card rec");
+  cardR.innerHTML = `<div class="rec-row"><div><b>${ganD}-${perD}</b><span>partidos ganados-perdidos</span></div>
+    <div><b>${sgD}-${spD}</b><span>sets ganados-perdidos</span></div>
+    <div><b>${r.mejor}</b><span>${r.mejor === 1 ? "domingo invicto seguido" : "domingos invictos seguidos"}</span></div></div>
+    <p class="muted small" style="margin:8px 0 0">${r.enCurso > 0 ? "Racha viva: " + r.enCurso + (r.enCurso === 1 ? " domingo" : " domingos") + " seguidos ganando." : (r.corte ? "Racha cortada el " + fechaLarga(r.corte.fecha) + "." : "Todavía sin racha de domingos ganando.")}</p>
+    <p class="muted small" style="margin:4px 0 0">Cuenta los partidos anotados con detalle; los domingos que solo tienen totales del papel no entran aquí.</p>`;
+  app.appendChild(cardR);
   const g = el("div", "grid");
   g.appendChild(el("div", "stat", `<b>${n2(s.promPartido)}</b><span>Juegos por partido</span>`));
   g.appendChild(el("div", "stat", `<b>${n2(s.promSet)}</b><span>Juegos por set</span>`));
