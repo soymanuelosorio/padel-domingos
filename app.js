@@ -116,11 +116,11 @@ function vistaRanking() {
       <div class="who"><b>${esc(j.nombre)}</b>
         <span>${s.pf} a favor · ${s.pc} contra · <b class="${bal}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span>
       </div>
-      <div class="big">${n2(s.promPartido)}<em>pts/partido</em>${falta}</div>`));
+      <div class="big">${n2(s.promPartido)}<em>juegos/partido</em>${falta}</div>`));
     card.lastChild.href = "#/jugador/" + j.id;
   });
   app.appendChild(card);
-  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. La distancia está en juegos: se compara a los dos con los mismos partidos (los del que menos jugó) y se redondea a juegos enteros. Toca un jugador para ver su perfil."));
+  app.appendChild(el("p", "muted small", "Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40, y cuatro juegos son un set. Un promedio de 8.39 son casi dos sets largos por partido. La distancia está en juegos: se compara a los dos con los mismos partidos (los del que menos jugó) y se redondea a juegos enteros. Toca un jugador para ver su perfil."));
 
   if (invitados.length) {
     app.appendChild(el("div", "sec", "Invitados"));
@@ -131,7 +131,7 @@ function vistaRanking() {
         <div class="pos">${i + 1}</div>
         <div class="who"><b>${esc(j.nombre)}</b><span class="tag">INVITADO</span>
           <span>${s.pf} a favor · ${s.pc} contra · ${s.partidos} partidos</span></div>
-        <div class="big">${n2(s.promPartido)}<em>pts/partido</em></div>`));
+        <div class="big">${n2(s.promPartido)}<em>juegos/partido</em></div>`));
       c2.lastChild.href = "#/jugador/" + j.id;
     });
     app.appendChild(c2);
@@ -243,7 +243,7 @@ function vistaJugadores() {
     const row = el("a", "rk", `
       <div class="who"><b>${esc(j.nombre)}</b>${j.tipo !== "fijo" ? '<span class="tag">INVITADO</span>' : ""}
         <span>${s.partidos || 0} partidos · ${s.pf || 0} juegos a favor</span></div>
-      <div class="big">${n2(s.promPartido || 0)}<em>pts/partido</em></div>`);
+      <div class="big">${n2(s.promPartido || 0)}<em>juegos/partido</em></div>`);
     row.href = "#/jugador/" + j.id;
     card.appendChild(row);
   });
@@ -259,8 +259,8 @@ function vistaJugador(id) {
 
   app.appendChild(el("div", "sec", esc(j.nombre) + (j.tipo !== "fijo" ? ' <span class="tag">INVITADO</span>' : "")));
   const g = el("div", "grid");
-  g.appendChild(el("div", "stat", `<b>${n2(s.promPartido)}</b><span>Pts por partido</span>`));
-  g.appendChild(el("div", "stat", `<b>${n2(s.promSet)}</b><span>Pts por set</span>`));
+  g.appendChild(el("div", "stat", `<b>${n2(s.promPartido)}</b><span>Juegos por partido</span>`));
+  g.appendChild(el("div", "stat", `<b>${n2(s.promSet)}</b><span>Juegos por set</span>`));
   g.appendChild(el("div", "stat", `<b>${s.pf}</b><span>A favor</span>`));
   g.appendChild(el("div", "stat", `<b>${s.pc}</b><span>Contra</span>`));
   g.appendChild(el("div", "stat", `<b class="${s.balance >= 0 ? "up" : "down"}">${s.balance > 0 ? "+" : ""}${s.balance}</b><span>Balance</span>`));
