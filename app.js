@@ -113,7 +113,7 @@ function vistaRanking() {
     const falta = arriba == null ? "" : `<i class="falta">a ${n2(arriba - s.promPartido)} de ${esc(fijos[i - 1].nombre)}</i>`;
     card.appendChild(el("a", "rk", `
       <div class="pos">${i + 1}</div>
-      <div class="who"><b>${avatarHTML(j.id)}${esc(j.nombre)}</b>
+      <div class="who"><span class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></span>
         <span>${s.pf} a favor · ${s.pc} contra · <b class="${bal}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span>
       </div>
       <div class="big">${n2(s.promPartido)}<em>juegos/partido</em>${falta}</div>`));
@@ -133,7 +133,7 @@ function vistaRanking() {
       const s = st[j.id];
       c2.appendChild(el("a", "rk", `
         <div class="pos">${i + 1}</div>
-        <div class="who"><b>${avatarHTML(j.id)}${esc(j.nombre)}</b><span class="tag">INVITADO</span>
+        <div class="who"><span class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></span><span class="tag">INVITADO</span>
           <span>${s.pf} a favor · ${s.pc} contra · ${s.partidos} partidos</span></div>
         <div class="big">${n2(s.promPartido)}<em>juegos/partido</em></div>`));
       c2.lastChild.href = "#/jugador/" + j.id;
@@ -190,7 +190,7 @@ function vistaJornada(id) {
   const ids = Object.keys(pts).sort((a, b) => pts[b] - pts[a]);
   ids.forEach(id => {
     card.appendChild(el("div", "rk", `
-      <div class="who"><b>${avatarHTML(id)}${esc(nombre(id))}</b></div>
+      <div class="who"><span class="nom-row">${avatarHTML(id)}<b>${esc(nombre(id))}</b></span></div>
       <div class="big">${pts[id]}<em>juegos</em></div>`));
   });
   app.appendChild(card);
