@@ -286,3 +286,19 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .mc-dur input{width:66px;text-align:center;padding:8px 4px;font-weight:800}
 .mc-dur small{font-size:10px;color:var(--ink2);font-weight:700;letter-spacing:.04em}
 .dp-num{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin-bottom:6px}
+
+/* flujo Anotar: tres pasos */
+.paso-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 10px}
+.paso-n{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:#12211b;color:#fff;padding:4px 9px;border-radius:6px}
+.paso-x{font-size:12px;font-weight:700;color:var(--ink2)}
+.pv-tit{font-size:21px;font-weight:800;letter-spacing:-.02em;margin:6px 0 4px}
+.pv-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:15px 14px;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:9px;text-align:left}
+.pv-btn.on{background:var(--green);border-color:var(--green);color:#fff}
+.pv-btn:disabled{opacity:.45}
+.pv-btn small{font-weight:600;font-size:11px;color:var(--ink2)}
+.pv-srow{display:flex;align-items:center;gap:10px;padding:7px 0}
+.pv-srow+.pv-srow{border-top:1px solid var(--line)}
+.pv-names{flex:1;font-size:14px;font-weight:700;line-height:1.3}
+.pv-step{display:flex;gap:6px}
+.pv-step input{width:44px;text-align:center;padding:9px 2px;font-weight:800}
+.pv-setlbl{font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2);text-align:right;margin-top:8px}
