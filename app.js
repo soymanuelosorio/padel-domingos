@@ -1693,29 +1693,6 @@ function setsTxt(v) {
   return ent + (ent === 1 ? " set" : " sets");
 }
 
-function pintarFalta() {
-  const card = document.querySelector("#app .card.pad0");
-  if (!card) return;
-  const datos = [...card.querySelectorAll(".rk")].map(r => {
-    const nb = r.querySelector(".who b");
-    const id = (r.getAttribute("href") || "").split("/").pop();
-    return { r, id, nombre: nb ? nb.textContent.trim() : "", s: (S.stats.porJugador || {})[id] };
-  }).filter(x => x.s && x.s.partidos);
-  datos.forEach((x, i) => {
-    if (i === 0) return;
-    const who = x.r.querySelector(".who");
-    if (!who || who.querySelector(".falta")) return;
-    const prev = datos[i - 1];
-    const n = Math.min(prev.s.partidos, x.s.partidos);
-    const juegos = Math.round((prev.s.promPartido - x.s.promPartido) * n);
-    const sets = Math.ceil((juegos / 4) * 2 - 0.5) / 2;
-    if (!(sets >= 0.5)) return;
-    const it = document.createElement("i");
-    it.className = "falta";
-    it.textContent = "a " + setsTxt(sets) + " de " + prev.nombre;
-    who.appendChild(it);
-  });
-}
 
 /* ---------- vista: cruces sugeridos ---------- */
 function prom(id) {
@@ -2362,8 +2339,6 @@ function ruta() {
   else if (v === "mi-perfil") vistaMiPerfil(id);
   else vistaEstadisticas();
   animar($("#app"));
-  pintarFalta();
-  setTimeout(pintarFalta, 650);
 }
 async function init() {
   $("#btn-anotar").onclick = anotar;
