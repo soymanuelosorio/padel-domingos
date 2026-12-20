@@ -697,6 +697,16 @@ function radarSVG(vals, tenue) {
   });
   return `<svg class="radar" viewBox="0 0 236 224" role="img" aria-label="Gráfico de atributos">${red}</svg>`;
 }
+function textoVersat(a) {
+  const solo = a.dd.partidos ? a.dd : (a.rr.partidos ? a.rr : null);
+  const cual = a.dd.partidos ? "drive" : "revés";
+  if (a.dd.partidos && a.rr.partidos) {
+    return "tu lado más flojo gana el " + Math.round(Math.min(a.dd.pctPartidos, a.rr.pctPartidos) * 100) +
+      "% · drive " + a.dd.partGan + "/" + a.dd.partidos + " · revés " + a.rr.partGan + "/" + a.rr.partidos;
+  }
+  if (solo) return "solo hay " + cual + " (" + solo.partGan + "/" + solo.partidos + "), falta el otro lado";
+  return "sin lados anotados";
+}
 function tarjetaFifa(id) {
   const j = jugador(id), s = S.stats.porJugador[id];
   const a = attrsJugador(id);
@@ -711,7 +721,7 @@ function tarjetaFifa(id) {
     ["Diferencia", (a.dif >= 0 ? "+" : "") + n2(a.dif) + " por partido"],
     ["Regularidad", Math.round(a.regularidad * 100) + "% de sets ganados"],
     ["Resistencia", a.resistencia ? Math.round(a.resistencia) + " min de media" : "sin duración anotada"],
-    ["Versatilidad", (a.dd.partidos && a.rr.partidos) ? "tu lado más flojo gana el " + Math.round(Math.min(a.dd.pctPartidos, a.rr.pctPartidos) * 100) + "% · drive " + a.dd.partGan + "/" + a.dd.partidos + " · revés " + a.rr.partGan + "/" + a.rr.partidos : (a.dd.partidos || a.rr.partidos) ? "solo hay " + (a.dd.partidos ? "drive" : "revés") + " (" + ((a.dd.partidos || a.rr.partidos).partGan) + "/" + ((a.dd.partidos || a.rr.partidos).partidos) + "), falta el otro lado" : "sin lados anotados"]
+    ["Versatilidad", textoVersat(a)]
   ];
   card.innerHTML = `<div class="fifa-top">
       <div>${avatarHTML(j.id, "av av-lg")}</div>
