@@ -929,9 +929,10 @@ function editorJornada(pre) {
       <span class="muted small">Toca los nombres de abajo</span>
     </div>
     <div class="pairs" style="margin-top:12px">
-      <div class="pair par-a"><h4><span class="dot a"></span>Pareja A <small id="na" class="cnt">0/2</small></h4><div class="who2" id="pa">Sin jugadores</div><div class="games" id="ga"></div></div>
-      <div class="pair par-b"><h4><span class="dot b"></span>Pareja B <small id="nb" class="cnt">0/2</small></h4><div class="who2" id="pb">Sin jugadores</div><div class="games" id="gb"></div></div>
+      <div class="pair par-a"><h4><span class="dot a"></span>Pareja A <small id="na" class="cnt">0/2</small></h4><div class="who2" id="pa">Sin jugadores</div></div>
+      <div class="pair par-b"><h4><span class="dot b"></span>Pareja B <small id="nb" class="cnt">0/2</small></h4><div class="who2" id="pb">Sin jugadores</div></div>
     </div>
+    <div class="sets-ed" id="sets-ed"></div>
     <div class="lados-pick" id="lados-pick"></div>
     <div class="chips" id="pool" style="margin-top:10px"></div>
     <div class="btn-row" style="margin-top:12px">
@@ -991,28 +992,56 @@ function editorJornada(pre) {
   }
 
   function pintarJuegos() {
-    [["a", "#ga", 0], ["b", "#gb", 1]].forEach(([k, sel2, idx]) => {
-      const box = $(sel2); box.innerHTML = "";
-      sets.forEach((s, i) => {
-        const wrap = el("div", "g");
-        const inp = el("input");
-        inp.type = "tel"; inp.inputMode = "numeric"; inp.maxLength = 2;
-        inp.value = s[idx] == null ? "" : s[idx];
-        inp.setAttribute("aria-label", "juegos pareja " + k.toUpperCase() + " set " + (i + 1));
-        inp.oninput = () => { const v = parseInt(inp.value, 10); sets[i][idx] = isNaN(v) ? null : v; };
-        wrap.appendChild(inp);
-        wrap.appendChild(el("small", null, "set " + (i + 1)));
-        if (i > 0) {
-          const q = el("button", "qx", "×");
-          q.type = "button";
-          q.setAttribute("aria-label", "Quitar set " + (i + 1));
-          q.title = "Quitar este set";
-          q.onclick = () => { sets.splice(i, 1); pintarJuegos(); };
-          wrap.appendChild(q);
-        }
-        box.appendChild(wrap);
+    const box = $("#sets-ed"); if (!box) return;
+    box.innerHTML = "";
+    box.appendChild(el("small", "seg-lbl", "Marcador por set"));
+    const cab = el("div", "sed-hrow", `<span class="sed-set"></span><span class="sed-lab a">Pareja A</span><span class="sed-lab b">Pareja B</span><span></span>`);
+    box.appendChild(cab);
+    sets.forEach((s, i) => {
+      const row = el("div", "sed-row");
+      row.appendChild(el("span", "sed-set", "Set " + (i + 1)));
+      [0, 1].forEach(idx => {
+        const quien = idx === 0 ? "pareja A" : "pareja B";
+        const w = el("div", "sed-step " + (idx === 0 ? "a" : "b"));
+        const menos = el("button", "stp", "−");
+        menos.type = "button";
+        menos.setAttribute("aria-label", "quitar un juego a la " + quien + " en el set " + (i + 1));
+        const num = el("button", "sed-n" + (s[idx] == null ? " vacio" : ""), s[idx] == null ? "–" : String(s[idx]));
+        num.type = "button";
+        num.title = "Toca para borrar";
+        num.setAttribute("aria-label", "juegos de la " + quien + " en el set " + (i + 1) + ": " + (s[idx] == null ? "sin anotar" : s[idx]));
+        const mas = el("button", "stp", "+");
+        mas.type = "button";
+        mas.setAttribute("aria-label", "sumar un juego a la " + quien + " en el set " + (i + 1));
+        menos.onclick = () => { const v = s[idx]; sets[i][idx] = v == null ? null : Math.max(0, v - 1); pintarJuegos(); };
+        mas.onclick = () => { const v = s[idx]; sets[i][idx] = v == null ? 1 : Math.min(9, v + 1); pintarJuegos(); };
+        num.onclick = () => { sets[i][idx] = null; pintarJuegos(); };
+        w.appendChild(menos); w.appendChild(num); w.appendChild(mas);
+        row.appendChild(w);
       });
+      if (i > 0) {
+        const q = el("button", "qx", "×");
+        q.type = "button";
+        q.setAttribute("aria-label", "Quitar set " + (i + 1));
+        q.title = "Quitar este set";
+        q.onclick = () => { sets.splice(i, 1); pintarJuegos(); };
+        row.appendChild(q);
+      } else {
+        row.appendChild(el("span", "qx-hueco", ""));
+      }
+      box.appendChild(row);
     });
+    const us = sets.filter(x => x[0] != null && x[1] != null);
+    const gA = us.filter(x => x[0] > x[1]).length, gB = us.filter(x => x[1] > x[0]).length;
+    const res = el("div", "sed-res");
+    if (!us.length) {
+      res.innerHTML = `<span class="muted small">Toca + para armar el marcador de cada set.</span>`;
+    } else {
+      const marcador = sets.map(s => (s[0] == null && s[1] == null) ? null : `${s[0] == null ? "–" : s[0]}–${s[1] == null ? "–" : s[1]}`).filter(Boolean).join("   ");
+      const quien = gA === gB ? "Marcador parejo" : (gA > gB ? "Va ganando Pareja A" : "Va ganando Pareja B");
+      res.innerHTML = `<b>${marcador}</b><span class="muted small">${us.length} set${us.length === 1 ? "" : "s"} anotado${us.length === 1 ? "" : "s"} · ${quien}</span>`;
+    }
+    box.appendChild(res);
   }
 
   function pintarParejas() {
