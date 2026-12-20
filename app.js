@@ -23,6 +23,7 @@ function nombrePareja(p) { return p.map(nombre).join(" y "); }
 
 /* ---------- lado de juego (drive / revés) ---------- */
 const LADO_TXT = { drive: "drive", reves: "revés" };
+const JUGADAS = ["globo", "víbora", "por tres", "por cuatro", "chiquita", "bandeja"];
 function ladoValido(v) { return v === "drive" || v === "reves" ? v : null; }
 function ladoDe(p, id) { return (p && p.lados && ladoValido(p.lados[id])) || "sin"; }
 function ladoDefecto(id) {
@@ -490,6 +491,12 @@ function vistaJugador(id) {
     <button class="btn alt" id="editar-ficha" style="margin-top:12px">Editar ficha</button>`;
   app.appendChild(ficha);
   $("#editar-ficha").onclick = () => { location.hash = "#/mi-perfil/" + j.id; };
+  if (j.jugadas && j.jugadas.length) {
+    app.appendChild(el("div", "sec", "Jugadas cómodas"));
+    const cj = el("div", "card");
+    cj.innerHTML = `<div class="chips">${j.jugadas.map(v => `<span class="chip on">${esc(v)}</span>`).join("")}</div>`;
+    app.appendChild(cj);
+  }
   const r = rachaJugador(id);
   const ganD = s.partGan || 0, perD = Math.max(0, (s.detalle || 0) - ganD);
   const sgD = s.setGanD || 0, spD = s.setPerD || 0;
@@ -1961,6 +1968,9 @@ function vistaMiPerfil(id) {
         <option value="">Sin definir</option>
         ${["Principiante", "Intermedio", "Avanzado"].map(n => `<option value="${n}"${(j.nivel || "") === n ? " selected" : ""}>${n}</option>`).join("")}
       </select>
+      <label>Jugadas cómodas</label>
+      <div class="chips" id="jugadas"></div>
+      <p class="muted small" style="margin:8px 0 0">Marca las que te salen bien. Se pueden cambiar cuando quieras.</p>
       <label>Foto</label>
       <div class="foto-row">
         <span id="foto-prev">${avatarHTML(j.id, "av av-lg")}</span>
@@ -1973,6 +1983,18 @@ function vistaMiPerfil(id) {
       <div id="estado" class="estado" hidden></div>
       <button class="btn" id="guardar-ficha">Guardar ficha</button>`;
     let fotoNueva = null;
+    const jugadasSel = new Set((j.jugadas || []).map(x => String(x).toLowerCase()));
+    function pintarJugadas() {
+      const box = $("#jugadas"); if (!box) return;
+      box.innerHTML = "";
+      JUGADAS.forEach(v => {
+        const b = el("button", "chip" + (jugadasSel.has(v) ? " on" : ""), v);
+        b.type = "button";
+        b.onclick = () => { if (jugadasSel.has(v)) jugadasSel.delete(v); else jugadasSel.add(v); pintarJugadas(); };
+        box.appendChild(b);
+      });
+    }
+    pintarJugadas();
     $("#foto-btn").onclick = () => $("#foto-file").click();
     $("#foto-file").onchange = async (e) => {
       const f = e.target.files && e.target.files[0];
@@ -1992,7 +2014,8 @@ function vistaMiPerfil(id) {
       const est = $("#estado");
       const perfil = {
         altura: $("#altura").value.trim(), peso: $("#peso").value.trim(),
-        lado: $("#lado").value, categoria: $("#categoria").value.trim(), nivel: $("#nivel").value
+        lado: $("#lado").value, categoria: $("#categoria").value.trim(), nivel: $("#nivel").value,
+        jugadas: JUGADAS.filter(v => jugadasSel.has(v))
       };
       if (fotoNueva !== null) perfil.foto = fotoNueva;
       est.hidden = false; est.className = "estado"; est.textContent = "Guardando…";
