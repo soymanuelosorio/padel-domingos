@@ -197,8 +197,8 @@ function diferenciaJuegos(s, arriba, nom) {
   const n = Math.min(s.partidos || 0, arriba.partidos || 0);
   const juegos = Math.round((arriba.promPartido - s.promPartido) * n);
   if (!n || juegos <= 0) return "";
-  return juegos + (juegos === 1 ? " juego menos que " : " juegos menos que ") + esc(nom) +
-    " en " + n + (n === 1 ? " partido" : " partidos");
+  return "le " + (juegos === 1 ? "falta " : "faltan ") + juegos + (juegos === 1 ? " juego" : " juegos") +
+    " para alcanzar a " + esc(nom) + " en " + n + (n === 1 ? " partido" : " partidos");
 }
 function cuerpoRanking(app) {
   const st = S.stats.porJugador;
