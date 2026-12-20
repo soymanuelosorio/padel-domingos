@@ -25,6 +25,12 @@ function nombrePareja(p) { return p.map(nombre).join(" y "); }
 const LADO_TXT = { drive: "drive", reves: "revés" };
 function ladoValido(v) { return v === "drive" || v === "reves" ? v : null; }
 function ladoDe(p, id) { return (p && p.lados && ladoValido(p.lados[id])) || "sin"; }
+function ladoDefecto(id) {
+  const l = String(jugador(id).lado || "").trim().toLowerCase();
+  if (l === "drive") return "drive";
+  if (l === "revés" || l === "reves") return "reves";
+  return null;
+}
 function nombresConLado(ids, lados) {
   return ids.map(id => {
     const l = lados ? ladoValido(lados[id]) : null;
@@ -684,6 +690,17 @@ function anotarPartido(fechaPre) {
   let ganador = null;
   let sets = [[null, null], [null, null]];
   let lados = {};
+  const sembradasF = new Set();
+  function claveParF(arr) { return arr.slice().sort().join("|"); }
+  function sembrarLadosF(arr) {
+    if (!arr || arr.length !== 2) return;
+    const k = claveParF(arr);
+    if (sembradasF.has(k)) return;
+    sembradasF.add(k);
+    if (arr.some(id => ladoValido(lados[id]))) return;
+    const d0 = ladoDefecto(arr[0]), d1 = ladoDefecto(arr[1]);
+    if (d0 && d1 && d0 !== d1) { lados[arr[0]] = d0; lados[arr[1]] = d1; }
+  }
   let dur = null;
   let paso = 1;
   let abierto = false;
@@ -854,6 +871,7 @@ function anotarPartido(fechaPre) {
   }
 
   function pintar3() {
+    sembrarLadosF(parejas.a); sembrarLadosF(parejas.b);
     app.appendChild(el("div", "pv-tit", "Así queda"));
     app.appendChild(el("p", "muted small", "Última mirada antes de guardar."));
     app.appendChild(tarjetaPartido(partidoActual(), { titulo: fechaCorta(fecha).d + " " + fechaCorta(fecha).m }));
@@ -941,6 +959,17 @@ function editorJornada(pre) {
   let actual = { a: [], b: [] };
   let sets = [[null, null], [null, null]];
   let lados = {};
+  const sembradas = new Set();
+  function clavePar(arr) { return arr.slice().sort().join("|"); }
+  function sembrarLados(arr) {
+    if (arr.length !== 2) return;
+    const k = clavePar(arr);
+    if (sembradas.has(k)) return;
+    sembradas.add(k);
+    if (arr.some(id => ladoValido(lados[id]))) return;
+    const d0 = ladoDefecto(arr[0]), d1 = ladoDefecto(arr[1]);
+    if (d0 && d1 && d0 !== d1) { lados[arr[0]] = d0; lados[arr[1]] = d1; }
+  }
 
   app.appendChild(el("div", "sec", editando ? "Editar jornada" : "Anotar jornada"));
   app.appendChild(el("p", "muted small", editando
@@ -1126,7 +1155,7 @@ function editorJornada(pre) {
       const fila = el("div", "lp-row");
       fila.appendChild(el("span", "lp-k", txt));
       const arr = actual[k];
-      if (arr.length) fila.appendChild(segLado(arr, lados, pintarLados));
+      if (arr.length) { sembrarLados(arr); fila.appendChild(segLado(arr, lados, pintarLados)); }
       else fila.appendChild(el("span", "muted small", "sin jugadores"));
       box.appendChild(fila);
     });
@@ -1184,6 +1213,7 @@ function editorJornada(pre) {
     draft.push({ a: actual.a.slice(), b: actual.b.slice(), sets: usados.map(s => [s[0], s[1]]), lados: ladoP });
     sets = [[null, null], [null, null]];
     lados = {};
+    sembradas.clear();
     pintarDraft(); pintarParejas();
     $("#num-p").textContent = "Partido " + (draft.length + 1);
     toast("Partido agregado");
