@@ -1944,7 +1944,7 @@ function vistaMiPerfil(id) {
         <option value="">Sin definir</option>
         <option value="revés"${j.lado === "revés" ? " selected" : ""}>Revés</option>
         <option value="drive"${j.lado === "drive" ? " selected" : ""}>Drive</option>
-        <option value="indiferente"${j.lado === "indiferente" ? " selected" : ""}>Indiferente</option>
+        <option value="ambos"${j.lado === "ambos" ? " selected" : ""}>Ambos</option>
       </select>
       <label for="categoria">Categoría</label>
       <select id="categoria">
