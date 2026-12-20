@@ -258,37 +258,6 @@ function vistaInicio() {
   const activos = S.datos.jugadores.filter(j => ((S.stats.porJugador[j.id] || {}).partidos || 0) > 0).length;
 
   app.appendChild(el("p", "muted small inicio-intro", "Lo que dejó el grupo y con quién arrancar el próximo domingo."));
-  app.appendChild(el("div", "sec", "El grupo en números"));
-  const g = el("div", "grid");
-  g.appendChild(el("div", "stat", `<b>${nJ}</b><span>Jornadas</span>`));
-  g.appendChild(el("div", "stat", `<b>${nP}</b><span>Partidos con detalle</span>`));
-  g.appendChild(el("div", "stat", `<b>${activos}</b><span>Jugadores con partidos</span>`));
-  g.appendChild(el("div", "stat", `<b>${conDur ? Math.round(durTot / conDur) + " min" : "—"}</b><span>Duración media</span>`));
-  app.appendChild(g);
-
-  const st = S.stats.porJugador;
-  const top = S.datos.jugadores.filter(j => j.tipo === "fijo" && st[j.id] && st[j.id].partidos)
-    .sort((a, b) => st[b.id].promPartido - st[a.id].promPartido).slice(0, 3);
-  if (top.length) {
-    app.appendChild(el("div", "sec", "Arriba en el ranking"));
-    const c = el("div", "card pad0");
-    top.forEach((j, i) => {
-      const s = st[j.id];
-      const row = el("a", "rk", `
-        <div class="pos">${i + 1}</div>
-        <div class="who"><div class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></div>
-          <span>${s.pf} a favor · ${s.pc} contra · <b class="${s.balance >= 0 ? "up" : "down"}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span></div>
-        <div class="big">${n2(s.promPartido)}</div>
-        <div class="go"><em>Ver ficha</em><span>›</span></div>`);
-      row.href = "#/jugador/" + j.id;
-      c.appendChild(row);
-    });
-    app.appendChild(c);
-    app.appendChild(el("p", "muted small rk-nota", "El número son los juegos ganados por partido."));
-  }
-
-  bloqueLadosGrupo(app, "corto");
-
   app.appendChild(el("div", "sec", "Para arrancar hoy"));
   const sug = sugerenciaDupla();
   if (!sug) {
@@ -309,6 +278,38 @@ function vistaInicio() {
     $("#sug-anotar").onclick = () => { location.hash = "#/anotar"; };
     $("#sug-cruces").onclick = () => { location.hash = "#/cruces"; };
   }
+  app.appendChild(el("div", "sec", "El grupo en números"));
+  const g = el("div", "grid");
+  g.appendChild(el("div", "stat", `<b>${nJ}</b><span>Jornadas</span>`));
+  g.appendChild(el("div", "stat", `<b>${nP}</b><span>Partidos con detalle</span>`));
+  g.appendChild(el("div", "stat", `<b>${activos}</b><span>Jugadores con partidos</span>`));
+  g.appendChild(el("div", "stat", `<b>${conDur ? Math.round(durTot / conDur) + " min" : "—"}</b><span>Duración media</span>`));
+  app.appendChild(g);
+
+  const st = S.stats.porJugador;
+  const top = S.datos.jugadores.filter(j => j.tipo === "fijo" && st[j.id] && st[j.id].partidos)
+    .sort((a, b) => st[b.id].promPartido - st[a.id].promPartido).slice(0, 4);
+  if (top.length) {
+    app.appendChild(el("div", "sec", "Arriba en el ranking"));
+    const c = el("div", "card pad0");
+    top.forEach((j, i) => {
+      const s = st[j.id];
+      const row = el("a", "rk", `
+        <div class="pos">${i + 1}</div>
+        <div class="who"><div class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></div>
+          <span>${s.pf} a favor · ${s.pc} contra · <b class="${s.balance >= 0 ? "up" : "down"}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span></div>
+        <div class="big">${n2(s.promPartido)}</div>
+        <div class="go"><em>Ver ficha</em><span>›</span></div>`);
+      row.href = "#/jugador/" + j.id;
+      c.appendChild(row);
+    });
+    app.appendChild(c);
+    app.appendChild(el("p", "muted small rk-nota", "El número son los juegos ganados por partido."));
+  }
+
+  bloqueLadosGrupo(app, "corto");
+
+
 }
 
 /* ---------- vista: ranking ---------- */
