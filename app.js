@@ -441,7 +441,7 @@ function cuerpoResumen(app) {
     card.appendChild(chart);
     app.appendChild(card);
     const prom = serie.reduce((a, x) => a + x.pts, 0) / serie.length;
-    app.appendChild(el("p", "muted small", `Media: ${n2(prom)} juegos por jornada. La última va en verde claro.`));
+    app.appendChild(el("p", "muted small", `Cada barra suma los juegos de todos los que jugaron ese día; por eso un partido cuenta en los dos jugadores de cada pareja. Media: ${n2(prom)} por jornada. La última va en verde claro.`));
   }
 
   app.appendChild(el("div", "sec", "Drive y revés"));
@@ -468,7 +468,8 @@ function cuerpoResumen(app) {
     app.appendChild(el("div", "sec", "Evolución"));
     const evo = conP.map(j => {
       const pts = Object.keys(S.stats.porJornada[j.id] || {}).reduce((a, k) => a + S.stats.porJornada[j.id][k], 0);
-      return { j, v: j.partidos.length ? pts / j.partidos.length : 0 };
+      const jugadores = j.partidos.reduce((a, p) => a + p.a.length + p.b.length, 0) || 1;
+      return { j, v: pts / jugadores };
     });
     const maxE = Math.max(1, ...evo.map(x => x.v));
     const card = el("div", "card");
@@ -481,7 +482,7 @@ function cuerpoResumen(app) {
     });
     card.appendChild(chart);
     app.appendChild(card);
-    app.appendChild(el("p", "muted small", "Juegos a favor por partido en cada jornada. Sirve para ver si el nivel sube, sin que importe cuántos partidos se jugaron."));
+    app.appendChild(el("p", "muted small", "Juegos a favor por jugador y por partido en cada jornada. Sirve para ver si el nivel sube, sin que importe cuántos partidos se jugaron ni cuántos fueron."));
   }
 
   const rachas = S.datos.jugadores.filter(j => j.tipo === "fijo")
