@@ -707,6 +707,14 @@ function textoVersat(a) {
   if (solo) return "solo hay " + cual + " (" + solo.partGan + "/" + solo.partidos + "), falta el otro lado";
   return "sin lados anotados";
 }
+function mejorPareja(id) {
+  const filas = statsParejas().filter(r => r.ids.indexOf(id) >= 0);
+  if (!filas.length) return null;
+  filas.sort((a, b) => (b.gan / b.partidos) - (a.gan / a.partidos) || b.partidos - a.partidos || b.gan - a.gan);
+  const r = filas[0];
+  const otro = r.ids.find(x => x !== id);
+  return { nom: otro ? nombre(otro) : "sin compañero", gan: r.gan, per: r.per, partidos: r.partidos, pct: r.partidos ? r.gan / r.partidos : 0 };
+}
 function tarjetaFifa(id) {
   const j = jugador(id), s = S.stats.porJugador[id];
   const a = attrsJugador(id);
@@ -765,6 +773,13 @@ function vistaJugador(id) {
     const cj = el("div", "card");
     cj.innerHTML = `<div class="chips">${j.jugadas.map(v => `<span class="chip on">${esc(v)}</span>`).join("")}</div>`;
     app.appendChild(cj);
+  }
+  const mp = mejorPareja(id);
+  if (mp) {
+    const cMp = el("div", "card");
+    cMp.innerHTML = `<div class="lado-row"><span>Mejor pareja</span><b>${esc(mp.nom)} · ${mp.gan}-${mp.per} (${Math.round(mp.pct * 100)}%)</b></div>
+      <p class="muted small" style="margin:6px 0 0">${mp.partidos} ${mp.partidos === 1 ? "partido juntos" : "partidos juntos"}; se cuentan los que tienen el detalle anotado.</p>`;
+    app.appendChild(cMp);
   }
   const r = rachaJugador(id);
   const ganD = s.partGan || 0, perD = Math.max(0, (s.detalle || 0) - ganD);
