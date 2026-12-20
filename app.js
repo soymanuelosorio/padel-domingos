@@ -249,7 +249,7 @@ function sugerenciaDupla() {
   return { ids: c.ids, veces: c.veces, porque };
 }
 function vistaInicio() {
-  marcarTab("");
+  marcarTab("inicio");
   const app = $("#app"); app.innerHTML = "";
   const nJ = S.datos.jornadas.length;
   const nP = S.datos.jornadas.reduce((a, j) => a + (j.partidos ? j.partidos.length : 0), 0);
@@ -292,15 +292,22 @@ function vistaInicio() {
   app.appendChild(el("div", "sec", "Para arrancar hoy"));
   const sug = sugerenciaDupla();
   if (!sug) {
-    app.appendChild(el("div", "card", `<p class="muted small" style="margin:0">Todavía no hay suficientes partidos anotados para sugerir una pareja con criterio.</p>`));
+    const cSin = el("div", "card", `<p class="muted small" style="margin:0">Todavía no hay suficientes partidos anotados para sugerir una pareja con criterio.</p>`);
+    const bSin = el("button", "btn alt", "Armar los cruces del domingo");
+    bSin.type = "button";
+    bSin.onclick = () => { location.hash = "#/cruces"; };
+    cSin.appendChild(bSin);
+    app.appendChild(cSin);
   } else {
     const c = el("div", "card sug");
     const st2 = S.stats.porJugador;
     c.innerHTML = `<div class="sug-dupla">${sug.ids.map(id => `<div class="sug-p">${avatarHTML(id, "av")}<b>${esc(nombre(id))}</b></div>`).join('<span class="sug-y">y</span>')}</div>
       <p class="sug-por">${esc(sug.porque)} Es la dupla que menos repite, así que rota sola cada domingo.</p>
-      <button class="btn" id="sug-anotar" type="button">Anotar un partido</button>`;
+      <button class="btn" id="sug-anotar" type="button">Anotar un partido</button>
+      <button class="btn alt" id="sug-cruces" type="button">Armar los cruces del domingo</button>`;
     app.appendChild(c);
     $("#sug-anotar").onclick = () => { location.hash = "#/anotar"; };
+    $("#sug-cruces").onclick = () => { location.hash = "#/cruces"; };
   }
 }
 
@@ -712,6 +719,10 @@ function vistaJugadores() {
     cj2.appendChild(row);
   });
   app.appendChild(cj2);
+  const bCruces = el("button", "btn alt", "Armar los cruces del domingo");
+  bCruces.type = "button";
+  bCruces.onclick = () => { location.hash = "#/cruces"; };
+  app.appendChild(bCruces);
 
   const card = el("div", "card pad0");
   const parejas = statsParejas();
@@ -747,9 +758,7 @@ function vistaJugadores() {
     tabla.innerHTML = html;
     app.appendChild(tabla);
     app.appendChild(el("p", "muted small", "Ganados-perdidos de cada uno contra cada uno, en los partidos con detalle."));
-    const bc = el("button", "btn alt", "Ver todos los cruces");
-    bc.onclick = () => { location.hash = "#/cruces"; };
-    app.appendChild(bc);
+
   }
 
   const recs = recordsGrupo();
@@ -1947,7 +1956,7 @@ function textoDiferencia(c) {
 }
 
 function vistaCruces() {
-  marcarTab("cruces");
+  marcarTab("jugadores");
   const app = $("#app"); app.innerHTML = "";
   const sel = new Set(S.datos.jugadores.filter(j => j.tipo === "fijo").map(j => j.id));
   let orden = [];
