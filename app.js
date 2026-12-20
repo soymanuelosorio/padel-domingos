@@ -783,11 +783,11 @@ function editorJornada(pre) {
           <div class="lp-row"><span class="lp-k">Pareja A</span></div>
           <div class="lp-row"><span class="lp-k">Pareja B</span></div>
         </div>
-        <button class="btn alt" style="margin-top:8px;padding:8px;font-size:12px">Quitar</button>`);
+        <button class="btn alt quitar" style="margin-top:8px;padding:8px;font-size:12px">Quitar</button>`);
       const lp = row.querySelectorAll(".lp-row");
       lp[0].appendChild(segLado(p.a, p.lados, pintarDraft));
       lp[1].appendChild(segLado(p.b, p.lados, pintarDraft));
-      row.querySelector("button").onclick = () => { draft.splice(i, 1); pintarDraft(); $("#num-p").textContent = "Partido " + (draft.length + 1); };
+      row.querySelector(".quitar").onclick = () => { draft.splice(i, 1); pintarDraft(); $("#num-p").textContent = "Partido " + (draft.length + 1); };
       c.appendChild(row);
     });
   }
@@ -816,7 +816,14 @@ function editorJornada(pre) {
   };
   $("#guardar").onclick = async () => {
     if (!draft.length) return toast("Agrega al menos un partido");
-    const jornada = { fecha: $("#fecha").value || null, partidos: draft.slice() };
+    const limpios = draft.map(p => {
+      const o = { a: p.a.slice(), b: p.b.slice(), sets: p.sets.map(x => [x[0], x[1]]) };
+      const l = {};
+      p.a.concat(p.b).forEach(id => { if (ladoValido(p.lados && p.lados[id])) l[id] = p.lados[id]; });
+      if (Object.keys(l).length) o.lados = l;
+      return o;
+    });
+    const jornada = { fecha: $("#fecha").value || null, partidos: limpios };
     if (pre && pre.id) jornada.id = pre.id;
     const yaHabia = !!jornada.fecha && (S.datos.jornadas || []).some(j => j.fecha === jornada.fecha);
     const est = $("#estado");
