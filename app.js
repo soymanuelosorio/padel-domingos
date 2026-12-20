@@ -579,7 +579,7 @@ async function cargarDatos() {
   const api = (window.CONFIG && window.CONFIG.API_URL) || "";
   if (api) {
     try {
-      const r = await fetch(api + "?action=datos", { cache: "no-store" });
+      const r = await fetch(api + "?action=datos&t=" + Date.now(), { cache: "no-store" });
       const j = await r.json();
       if (j && j.ok && j.datos) return { datos: j.datos, origen: "hoja" };
     } catch (e) { /* cae al archivo del repo */ }
