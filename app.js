@@ -193,9 +193,7 @@ function marcarTab(name) {
 }
 
 /* ---------- vista: ranking ---------- */
-function vistaRanking() {
-  marcarTab("ranking");
-  const app = $("#app"); app.innerHTML = "";
+function cuerpoRanking(app) {
   const st = S.stats.porJugador;
   const fijos = S.datos.jugadores.filter(j => j.tipo === "fijo" && st[j.id] && st[j.id].partidos)
     .sort((a, b) => st[b.id].promPartido - st[a.id].promPartido);
@@ -371,6 +369,151 @@ function vistaJornada(id) {
 }
 
 /* ---------- vista: jugadores ---------- */
+/* ---------- vista: estadísticas ---------- */
+let statsSeg = "resumen";
+function vistaEstadisticas(seg) {
+  if (seg === "ranking" || seg === "resumen") statsSeg = seg;
+  marcarTab("estadisticas");
+  const app = $("#app"); app.innerHTML = "";
+  const barra = el("div", "seg2");
+  [["resumen", "Resumen"], ["ranking", "Ranking"]].forEach(([k, txt]) => {
+    const b = el("button", "seg2-b" + (statsSeg === k ? " on" : ""), txt);
+    b.type = "button";
+    b.onclick = () => vistaEstadisticas(k);
+    barra.appendChild(b);
+  });
+  app.appendChild(barra);
+  if (statsSeg === "ranking") cuerpoRanking(app);
+  else cuerpoResumen(app);
+}
+
+function bloqueLados(app) {
+  const PL = S.stats.porLado || {};
+  const pd = cerrarLado(PL.drive || ladoNuevo()), pr = cerrarLado(PL.reves || ladoNuevo());
+  if (!pd.partidos && !pr.partidos) return;
+  const wrap = el("div", "lados");
+  [["Drive", pd], ["Revés", pr]].forEach(([txt, d]) => {
+    const c = el("div", "lado-c");
+    if (!d.partidos) {
+      c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">Sin partidos con este lado anotado.</p>`;
+      wrap.appendChild(c); return;
+    }
+    c.innerHTML = `<b class="lado-t">${txt}</b>
+      <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>ganados de ${d.partidos}</em></div>
+      <div class="lado-row"><span>Partidos jugados</span><b>${d.partidos}</b></div>
+      <div class="lado-row"><span>Ganados</span><b>${d.partGan}</b></div>
+      <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
+      <div class="lado-row"><span>Duración media</span><b>${d.conDur ? minTxt(d.durMedia) : "sin datos"}</b></div>`;
+    wrap.appendChild(c);
+  });
+  app.appendChild(wrap);
+  const sin = (PL.sin || ladoNuevo()).partidos;
+  app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo lo que tiene el lado anotado${sin ? `; quedan ${sin} apariciones sin lado` : ""}.`));
+}
+
+function cuerpoResumen(app) {
+  const jn = jornadasOrden(S.datos.jornadas);
+  const conP = jn.filter(j => j.partidos && j.partidos.length);
+  const nP = conP.reduce((a, j) => a + j.partidos.length, 0);
+  const conDur = conP.reduce((a, j) => a + j.partidos.filter(p => durDe(p)).length, 0);
+  const totalMin = conP.reduce((a, j) => a + j.partidos.reduce((b, p) => b + (durDe(p) || 0), 0), 0);
+
+  app.appendChild(el("div", "sec", "El grupo en números"));
+  const g = el("div", "grid");
+  g.appendChild(el("div", "stat", `<b>${jn.length}</b><span>Jornadas</span>`));
+  g.appendChild(el("div", "stat", `<b>${nP}</b><span>Partidos con detalle</span>`));
+  g.appendChild(el("div", "stat", `<b>${conDur ? Math.round(totalMin / conDur) + " min" : "–"}</b><span>Duración media</span>`));
+  g.appendChild(el("div", "stat", `<b>${conDur}</b><span>Partidos con duración</span>`));
+  app.appendChild(g);
+
+  if (conP.length) {
+    app.appendChild(el("div", "sec", "Juegos por jornada"));
+    const serie = conP.map(j => ({ j, pts: Object.keys(S.stats.porJornada[j.id] || {}).reduce((a, k) => a + S.stats.porJornada[j.id][k], 0) }));
+    const max = Math.max(1, ...serie.map(x => x.pts));
+    const card = el("div", "card");
+    const chart = el("div", "chart");
+    serie.forEach((x, i) => {
+      const e = etiquetaJornada(x.j);
+      const lab = x.j.fecha ? e.d + " " + e.m : (x.j.corto || "s/f");
+      const h = Math.max(4, Math.round(x.pts / max * 100));
+      chart.appendChild(el("div", "bar" + (i === serie.length - 1 ? " ult" : ""), `<b>${x.pts}</b><i style="height:${h}%"></i><span>${lab}</span>`));
+    });
+    card.appendChild(chart);
+    app.appendChild(card);
+    const prom = serie.reduce((a, x) => a + x.pts, 0) / serie.length;
+    app.appendChild(el("p", "muted small", `Media: ${n2(prom)} juegos por jornada. La última va en verde claro.`));
+  }
+
+  app.appendChild(el("div", "sec", "Drive y revés"));
+  bloqueLados(app);
+
+  const par = statsParejas().filter(x => x.partidos >= 2).slice(0, 6);
+  if (par.length) {
+    app.appendChild(el("div", "sec", "Victorias por pareja"));
+    const card = el("div", "card");
+    const maxP = Math.max(1, ...par.map(x => x.partidos));
+    const box = el("div", "barras");
+    par.forEach(x => {
+      const nom = x.ids.map(nombre).join(" y ");
+      const pct = x.partidos ? Math.round(x.gan / x.partidos * 100) : 0;
+      box.appendChild(el("div", "barra", `<span>${esc(nom)}</span><i><b style="width:${Math.round(x.partidos / maxP * 100)}%"></b></i><em>${x.gan}-${x.per}</em>`));
+      box.lastChild.title = pct + "% de victorias en " + x.partidos + " partidos";
+    });
+    card.appendChild(box);
+    app.appendChild(card);
+    app.appendChild(el("p", "muted small", "Ganados-perdidos de cada pareja, de mejor a peor. La barra es cuánto jugaron juntos."));
+  }
+
+  if (conP.length) {
+    app.appendChild(el("div", "sec", "Evolución"));
+    const evo = conP.map(j => {
+      const pts = Object.keys(S.stats.porJornada[j.id] || {}).reduce((a, k) => a + S.stats.porJornada[j.id][k], 0);
+      return { j, v: j.partidos.length ? pts / j.partidos.length : 0 };
+    });
+    const maxE = Math.max(1, ...evo.map(x => x.v));
+    const card = el("div", "card");
+    const chart = el("div", "chart");
+    evo.forEach((x, i) => {
+      const e = etiquetaJornada(x.j);
+      const lab = x.j.fecha ? e.d + " " + e.m : (x.j.corto || "s/f");
+      const h = Math.max(4, Math.round(x.v / maxE * 100));
+      chart.appendChild(el("div", "bar" + (i === evo.length - 1 ? " ult" : ""), `<b>${n1(x.v)}</b><i style="height:${h}%"></i><span>${lab}</span>`));
+    });
+    card.appendChild(chart);
+    app.appendChild(card);
+    app.appendChild(el("p", "muted small", "Juegos a favor por partido en cada jornada. Sirve para ver si el nivel sube, sin que importe cuántos partidos se jugaron."));
+  }
+
+  const rachas = S.datos.jugadores.filter(j => j.tipo === "fijo")
+    .map(j => ({ j, r: rachaJugador(j.id) }))
+    .filter(x => (x.r.mejor || 0) > 0)
+    .sort((a, b) => (b.r.enCurso - a.r.enCurso) || (b.r.mejor - a.r.mejor))
+    .slice(0, 4);
+  if (rachas.length) {
+    app.appendChild(el("div", "sec", "Rachas"));
+    const card = el("div", "card pad0");
+    rachas.forEach(x => {
+      card.appendChild(el("div", "rk", `
+        <div class="who"><div class="nom-row">${avatarHTML(x.j.id)}<b>${esc(x.j.nombre)}</b></div>
+          <span>${x.r.enCurso > 0 ? "racha viva: " + x.r.enCurso + (x.r.enCurso === 1 ? " domingo" : " domingos") + " ganando" : "sin racha viva"}</span></div>
+        <div class="big">${x.r.mejor}<em>${x.r.mejor === 1 ? "domingo invicto" : "domingos invictos"}</em></div>`));
+    });
+    app.appendChild(card);
+  }
+
+  const recs = recordsGrupo();
+  if (recs.length) {
+    app.appendChild(el("div", "sec", "Récords del grupo"));
+    const cr = el("div", "card pad0");
+    recs.forEach(r => {
+      cr.appendChild(el("div", "rk", `
+        <div class="who"><b>${esc(r.titulo)}</b><span>${esc(r.detalle)}</span></div>
+        <div class="pbig">${esc(r.valor)}<em>${esc(r.unidad)}</em></div>`));
+    });
+    app.appendChild(cr);
+  }
+}
+
 function vistaJugadores() {
   marcarTab("jugadores");
   const app = $("#app"); app.innerHTML = "";
@@ -408,6 +551,9 @@ function vistaJugadores() {
     tabla.innerHTML = html;
     app.appendChild(tabla);
     app.appendChild(el("p", "muted small", "Ganados-perdidos de cada uno contra cada uno, en los partidos con detalle."));
+    const bc = el("button", "btn alt", "Ver todos los cruces");
+    bc.onclick = () => { location.hash = "#/cruces"; };
+    app.appendChild(bc);
   }
 
   const recs = recordsGrupo();
@@ -2054,11 +2200,13 @@ function vistaMiPerfil(id) {
 
 /* ---------- router ---------- */
 function ruta() {
-  const h = location.hash || "#/ranking";
+  const h = location.hash || "#/estadisticas";
   const [, v, id] = h.split("/");
   const app = $("#app");
   if (app) { app.classList.remove("in"); void app.offsetWidth; app.classList.add("in"); }
   if (v === "jornadas") vistaJornadas();
+  else if (v === "estadisticas") vistaEstadisticas(id);
+  else if (v === "ranking") vistaEstadisticas("ranking");
   else if (v === "jornada") vistaJornada(id);
   else if (v === "jugadores") vistaJugadores();
   else if (v === "jugador") vistaJugador(id);
@@ -2066,7 +2214,7 @@ function ruta() {
   else if (v === "anotar") anotarPartido(id);
   else if (v === "editar") { const jj = S.datos.jornadas.find(x => x.id === id); if (jj) editorJornada(jj); else vistaJornadas(); }
   else if (v === "mi-perfil") vistaMiPerfil(id);
-  else vistaRanking();
+  else vistaEstadisticas();
   animar($("#app"));
   pintarFalta();
   setTimeout(pintarFalta, 650);

@@ -76,6 +76,17 @@ main{padding:14px 14px 8px;max-width:640px;margin:0 auto}
 .bar span{font-size:9px;color:var(--ink2);white-space:nowrap}
 .line{margin-top:6px}
 
+.seg2{display:flex;background:#e7eeea;border-radius:999px;padding:4px;margin:2px 0 6px}
+.seg2-b{flex:1;border:0;background:transparent;font-size:12px;font-weight:800;color:#3c534b;padding:9px 0;border-radius:999px}
+.seg2-b.on{background:var(--green);color:#fff}
+.barras{display:flex;flex-direction:column;gap:10px}
+.barra{display:flex;align-items:center;gap:8px;font-size:12px}
+.barra span{width:104px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra i{flex:1;height:9px;border-radius:999px;background:#e7eeea;position:relative;display:block}
+.barra i b{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--green)}
+.barra em{font-style:normal;font-size:11px;color:var(--ink2);width:34px;text-align:right}
+.chart .bar.ult i{background:#8fd14f}
+
 /* tabs */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs a{flex:1;text-align:center;padding:8px 0 6px;font-size:10px;font-weight:700;color:#8a9a93;letter-spacing:.02em}
