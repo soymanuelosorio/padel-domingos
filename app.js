@@ -95,6 +95,7 @@ function segLado(ids, obj, onChange) {
 
 /* ---------- motor de estadísticas ---------- */
 function calcular(datos) {
+  const porLado = { drive: ladoNuevo(), reves: ladoNuevo(), sin: ladoNuevo() };
   const st = {};
   datos.jugadores.forEach(j => { st[j.id] = { id: j.id, pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setGanD: 0, setPerD: 0, partGan: 0, detalle: 0, bloque: 0, minutos: 0, conDur: 0, minGan: 0, nGan: 0, minPerd: 0, nPerd: 0, lados: { drive: ladoNuevo(), reves: ladoNuevo(), sin: ladoNuevo() } }; });
   const enBloque = new Set();
@@ -119,6 +120,10 @@ function calcular(datos) {
             sl.pf += pf; sl.pc += pc; sl.partidos += 1; sl.sets += p.sets.length;
             sl.setsGan += gano; sl.setPerD += perdio; sl.partGan += gano > perdio ? 1 : 0;
             const dm = durDe(p);
+            const gl = porLado[ladoDe(p, id)];
+            gl.pf += pf; gl.pc += pc; gl.partidos += 1; gl.sets += p.sets.length;
+            gl.setsGan += gano; gl.setPerD += perdio; gl.partGan += gano > perdio ? 1 : 0;
+            if (dm) { gl.minutos += dm; gl.conDur += 1; }
             if (dm) {
               s.minutos += dm; s.conDur += 1; sl.minutos += dm; sl.conDur += 1; s.pfDur = (s.pfDur || 0) + pf;
               if (dm > (s.maxDur || 0)) s.maxDur = dm;
@@ -150,7 +155,8 @@ function calcular(datos) {
     s.durPerd = s.nPerd ? s.minPerd / s.nPerd : 0;
     Object.values(s.lados).forEach(cerrarLado);
   });
-  return { porJugador: st, porJornada, enBloque };
+  Object.values(porLado).forEach(cerrarLado);
+  return { porJugador: st, porJornada, enBloque, porLado };
 }
 
 /* ---------- orden de jornadas ---------- */
@@ -361,6 +367,31 @@ function vistaJornada(id) {
 function vistaJugadores() {
   marcarTab("jugadores");
   const app = $("#app"); app.innerHTML = "";
+  // drive y revés del grupo
+  const PL = S.stats.porLado || {};
+  const pdG = cerrarLado(PL.drive || ladoNuevo()), prG = cerrarLado(PL.reves || ladoNuevo());
+  if (pdG.partidos || prG.partidos) {
+    app.appendChild(el("div", "sec", "Drive y revés del grupo"));
+    const wrapG = el("div", "lados");
+    [["Drive", pdG], ["Revés", prG]].forEach(([txt, d]) => {
+      const c = el("div", "lado-c");
+      if (!d.partidos) {
+        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">Sin partidos con este lado anotado.</p>`;
+        wrapG.appendChild(c); return;
+      }
+      c.innerHTML = `<b class="lado-t">${txt}</b>
+        <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>ganados de ${d.partidos}</em></div>
+        <div class="lado-row"><span>Partidos jugados</span><b>${d.partidos}</b></div>
+        <div class="lado-row"><span>Ganados</span><b>${d.partGan}</b></div>
+        <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
+        ${d.conDur ? `<div class="lado-row"><span>Duración media</span><b>${minTxt(d.durMedia)}</b></div>` : `<div class="lado-row"><span>Duración media</span><b>sin datos</b></div>`}`;
+      wrapG.appendChild(c);
+    });
+    app.appendChild(wrapG);
+    const sinG = (PL.sin || ladoNuevo()).partidos;
+    app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo los partidos con el lado anotado${sinG ? `; quedan ${sinG} sin lado` : ""}.`));
+  }
+
   app.appendChild(el("div", "sec", "Jugadores"));
   const card = el("div", "card pad0");
   const parejas = statsParejas();
@@ -415,12 +446,22 @@ function vistaJugadores() {
     const s = S.stats.porJugador[j.id] || {};
     const row = el("a", "rk", `
       <div class="who"><b>${esc(j.nombre)}</b>${j.tipo !== "fijo" ? '<span class="tag">INVITADO</span>' : ""}
-        <span>${s.partidos || 0} partidos · ${s.pf || 0} juegos a favor</span></div>
+        <span>${s.partidos || 0} partidos · ${s.pf || 0} juegos a favor</span>
+        ${lineaLados(s)}</div>
       <div class="big">${n2(s.promPartido || 0)}<em>juegos/partido</em></div>`);
     row.href = "#/jugador/" + j.id;
     card.appendChild(row);
   });
   app.appendChild(card);
+}
+
+function lineaLados(s) {
+  const L = s && s.lados;
+  if (!L) return "";
+  const dd = cerrarLado(L.drive), rr = cerrarLado(L.reves);
+  if (!dd.partidos && !rr.partidos) return "";
+  const uno = (t, d) => d.partidos ? `${t} ${d.partGan}-${d.partidos} (${Math.round(d.pctPartidos * 100)}%)` : `${t} sin datos`;
+  return `<span class="lados-mini">${uno("Drive", dd)} · ${uno("Revés", rr)}</span>`;
 }
 
 /* ---------- vista: perfil ---------- */
@@ -488,7 +529,7 @@ function vistaJugador(id) {
         return;
       }
       c.innerHTML = `<b class="lado-t">${txt}</b>
-        <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>partidos ganados</em></div>
+        <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>ganados de ${d.partidos} partidos</em></div>
         <div class="lado-row"><span>Partidos</span><b>${d.partGan}-${d.partidos - d.partGan}</b></div>
         <div class="lado-row"><span>Juegos</span><b>${d.pf}-${d.pc}</b></div>
         <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>

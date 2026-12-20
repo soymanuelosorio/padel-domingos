@@ -119,6 +119,7 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .games input{width:100%;text-align:center;padding:9px 2px;font-weight:800}
 .games small{display:block;font-size:8px;color:var(--ink2);font-weight:700;margin-top:3px;letter-spacing:.03em;text-align:center}
 
+.lados-mini{display:block;font-size:11px;line-height:1.35;color:#6b7f77;margin-top:3px;font-weight:600}
 /* marcador por set (editor) */
 .sets-ed{margin-top:14px;border-top:1px solid rgba(16,34,28,.08);padding-top:12px}
 .sed-hrow,.sed-row{display:grid;grid-template-columns:46px 1fr 1fr 34px;gap:8px;align-items:center}
