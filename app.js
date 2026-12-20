@@ -1581,7 +1581,7 @@ function rachaJugador(id) {
 /* ---------- crónica como imagen ---------- */
 function lienzoCronica(j, pts) {
   const cv = document.createElement("canvas");
-  const ALTO = 1440, BANDA = 1226;
+  const ALTO = 1360, BANDA = 1226;
   cv.width = 1080; cv.height = ALTO;
   const g = cv.getContext("2d");
   const VERDE = "#0f3d2e", LIMA = "#c8f169", BLANCO = "#f4f7f5", GRIS = "#9fb6ad";
@@ -1664,9 +1664,7 @@ function lienzoCronica(j, pts) {
   g.font = F("800", tam);
   while (g.measureText(cta).width > 920 && tam > 22) { tam -= 2; g.font = F("800", tam); }
   g.fillStyle = VERDE; g.textAlign = "center";
-  g.fillText(cta, 540, BANDA + 88);
-  g.font = F("600", 27); g.fillStyle = "rgba(15,61,46,.72)";
-  g.fillText("soymanuelosorio.github.io/padel-domingos", 540, BANDA + 142);
+  g.fillText(cta, 540, BANDA + Math.round((ALTO - BANDA) / 2) + 16);
   g.textAlign = "left";
   return cv;
 }
