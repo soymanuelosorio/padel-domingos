@@ -459,7 +459,7 @@ function lineaLados(s) {
   if (!L) return "";
   const dd = cerrarLado(L.drive), rr = cerrarLado(L.reves);
   if (!dd.partidos && !rr.partidos) return "";
-  const uno = (t, d) => d.partidos ? `${t} ${d.partGan}-${d.partidos} (${Math.round(d.pctPartidos * 100)}%)` : `${t} sin datos`;
+  const uno = (t, d) => d.partidos ? `${t} ${d.partGan}/${d.partidos} (${Math.round(d.pctPartidos * 100)}%)` : `${t} sin datos`;
   return `<span class="lados-mini">${uno("Drive", dd)} · ${uno("Revés", rr)}</span>`;
 }
 
