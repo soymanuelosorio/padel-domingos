@@ -297,12 +297,31 @@ function vistaInicio() {
 }
 
 /* ---------- vista: ranking ---------- */
+function juegosPorSet() {
+  let juegos = 0, sets = 0;
+  S.datos.jornadas.forEach(j => (j.partidos || []).forEach(p => {
+    (p.sets || []).forEach(st => {
+      if (st[0] == null || st[1] == null) return;
+      juegos += st[0] + st[1]; sets++;
+    });
+  }));
+  if (sets < 10 || !juegos) return null;
+  return juegos / sets;
+}
+function setsTxt2(v) {
+  if (v <= 0.5) return "medio set";
+  const ent = Math.floor(v), frac = v - ent;
+  if (frac >= 0.5) return ent + " sets y medio";
+  return ent + (ent === 1 ? " set" : " sets");
+}
 function diferenciaJuegos(s, arriba, nom) {
   const n = Math.min(s.partidos || 0, arriba.partidos || 0);
   const juegos = Math.round((arriba.promPartido - s.promPartido) * n);
-  if (!n || juegos <= 0) return "";
-  return "le " + (juegos === 1 ? "falta " : "faltan ") + juegos + (juegos === 1 ? " juego" : " juegos") +
-    " para alcanzar a " + esc(nom) + " en " + n + (n === 1 ? " partido" : " partidos");
+  const div = juegosPorSet();
+  if (!n || juegos <= 0 || !div) return "";
+  const sets = Math.round((juegos / div) * 2) / 2;
+  if (!(sets >= 0.5)) return "";
+  return "a " + setsTxt2(sets) + " de " + esc(nom);
 }
 function cuerpoRanking(app) {
   const st = S.stats.porJugador;
@@ -331,7 +350,7 @@ function cuerpoRanking(app) {
   app.appendChild(card);
   const ayuda = el("details", "pliegue");
   ayuda.innerHTML = `<summary>Cómo se calcula</summary>
-    <p class="muted small">Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40, y cuatro juegos son un set. Un promedio de 8.39 son casi dos sets largos por partido. La distancia se dice en juegos: se comparan los dos con los mismos partidos (los del que menos jugó) y se multiplica la diferencia por partido por ese número de partidos. Toca un jugador para ver su perfil.</p>`;
+    <p class="muted small">Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40. La distancia se dice en sets: se comparan los dos con los mismos partidos (los del que menos jugó), esa diferencia de juegos se divide entre los juegos que de media tiene un set con los marcadores anotados (hoy ${n2(juegosPorSet() || 0)}) y se redondea al medio set. Toca un jugador para ver su perfil.</p>`;
   app.appendChild(ayuda);
 
   if (invitados.length) {
@@ -1798,12 +1817,6 @@ function animar(root) {
 }
 
 
-function setsTxt(v) {
-  if (v <= 0.5) return "medio set";
-  const ent = Math.floor(v), frac = v - ent;
-  if (frac >= 0.5) return ent + " sets y medio";
-  return ent + (ent === 1 ? " set" : " sets");
-}
 
 
 /* ---------- vista: cruces sugeridos ---------- */
