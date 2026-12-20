@@ -2561,9 +2561,21 @@ function ruta() {
   else vistaInicio();
   animar($("#app"));
 }
+function ajustarTabs() {
+  const a = document.querySelector('.tabs a[data-tab="estadisticas"]');
+  if (!a) return;
+  const corto = window.innerWidth < 360;
+  if (a.dataset.corto === String(corto)) return;
+  a.dataset.corto = String(corto);
+  const ic = a.querySelector(".ic");
+  a.innerHTML = (ic ? ic.outerHTML : "") + (corto ? "Stats" : "Estadísticas");
+}
+
 async function init() {
   $("#btn-anotar").onclick = anotar;
   window.addEventListener("hashchange", ruta);
+  window.addEventListener("resize", ajustarTabs);
+  ajustarTabs();
   esqueleto();
   const { datos, origen } = await cargarDatos();
   aplicarDatos(datos);
