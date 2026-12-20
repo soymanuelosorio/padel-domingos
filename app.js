@@ -617,6 +617,112 @@ function lineaLados(s) {
   return `<span class="lados-mini">${uno("Drive", dd)} · ${uno("Revés", rr)}</span>`;
 }
 
+/* ---------- ficha estilo FIFA ---------- */
+const ATTRS = [
+  ["victorias", "Victorias"],
+  ["juegos", "Juegos"],
+  ["dif", "Diferencia"],
+  ["regularidad", "Regularidad"],
+  ["resistencia", "Resistencia"],
+  ["versat", "Versatilidad"]
+];
+function attrsJugador(id) {
+  const s = S.stats.porJugador[id];
+  if (!s) return null;
+  const partidos = s.detalle || 0;
+  const sets = (s.setGanD || 0) + (s.setPerD || 0);
+  const L = s.lados || {};
+  const dd = cerrarLado(L.drive || ladoNuevo()), rr = cerrarLado(L.reves || ladoNuevo());
+  let versat = 0;
+  if (dd.partidos && rr.partidos) versat = ((dd.pctPartidos + rr.pctPartidos) / 2) * (1 - Math.abs(dd.pctPartidos - rr.pctPartidos));
+  else if (dd.partidos) versat = dd.pctPartidos * 0.6;
+  else if (rr.partidos) versat = rr.pctPartidos * 0.6;
+  return {
+    partidos,
+    victorias: partidos ? s.partGan / partidos : 0,
+    juegos: s.partidos ? s.pf / s.partidos : 0,
+    dif: s.partidos ? (s.pf - s.pc) / s.partidos : 0,
+    regularidad: sets ? s.setGanD / sets : 0,
+    resistencia: s.conDur ? s.minutos / s.conDur : 0,
+    versat, dd, rr
+  };
+}
+function escalaGrupo() {
+  const acc = {};
+  ATTRS.forEach(([k]) => { acc[k] = []; });
+  S.datos.jugadores.forEach(j => {
+    const a = attrsJugador(j.id);
+    if (!a || !a.partidos) return;
+    ATTRS.forEach(([k]) => acc[k].push(a[k]));
+  });
+  const out = {};
+  ATTRS.forEach(([k]) => {
+    const arr = acc[k].filter(v => isFinite(v));
+    out[k] = arr.length ? { min: Math.min(...arr), max: Math.max(...arr) } : { min: 0, max: 0 };
+  });
+  return out;
+}
+function normAttr(esc2, k, v) {
+  const e = esc2[k] || { min: 0, max: 0 };
+  if (!isFinite(v)) return 0;
+  if (e.max === e.min) return 0.5;
+  return Math.max(0, Math.min(1, (v - e.min) / (e.max - e.min)));
+}
+function radarSVG(vals, tenue) {
+  const cx = 118, cy = 112, r = 82, n = vals.length;
+  const punto = (i, f) => {
+    const ang = -Math.PI / 2 + i * 2 * Math.PI / n;
+    return [cx + Math.cos(ang) * r * f, cy + Math.sin(ang) * r * f];
+  };
+  let red = "";
+  [0.25, 0.5, 0.75, 1].forEach(f => {
+    const pts = vals.map((_, i) => punto(i, f).map(x => x.toFixed(1)).join(",")).join(" ");
+    red += `<polygon points="${pts}" fill="none" stroke="#dbe4df" stroke-width="1"/>`;
+  });
+  vals.forEach((_, i) => {
+    const [x, y] = punto(i, 1);
+    red += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e4ebe7" stroke-width="1"/>`;
+  });
+  const pol = vals.map((v, i) => punto(i, Math.max(0.04, v)).map(x => x.toFixed(1)).join(",")).join(" ");
+  const relleno = tenue ? "rgba(15,61,46,.10)" : "rgba(15,61,46,.18)";
+  const linea = tenue ? "#8fb3a6" : "#0f3d2e";
+  red += `<polygon points="${pol}" fill="${relleno}" stroke="${linea}" stroke-width="2" ${tenue ? 'stroke-dasharray="5 4"' : ""}/>`;
+  vals.forEach((v, i) => {
+    const [x, y] = punto(i, Math.max(0.04, v));
+    red += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${linea}"/>`;
+  });
+  return `<svg class="radar" viewBox="0 0 236 224" role="img" aria-label="Gráfico de atributos">${red}</svg>`;
+}
+function tarjetaFifa(id) {
+  const j = jugador(id), s = S.stats.porJugador[id];
+  const a = attrsJugador(id);
+  if (!a) return null;
+  const esc2 = escalaGrupo();
+  const vals = ATTRS.map(([k]) => normAttr(esc2, k, a[k]));
+  const tenue = a.partidos < 5;
+  const card = el("div", "card fifa");
+  const filas = [
+    ["Victorias", Math.round(a.victorias * 100) + "% de partidos ganados"],
+    ["Juegos", n2(a.juegos) + " a favor por partido"],
+    ["Diferencia", (a.dif >= 0 ? "+" : "") + n2(a.dif) + " por partido"],
+    ["Regularidad", Math.round(a.regularidad * 100) + "% de sets ganados"],
+    ["Resistencia", a.resistencia ? Math.round(a.resistencia) + " min de media" : "sin duración anotada"],
+    ["Versatilidad", (a.dd.partidos && a.rr.partidos) ? Math.round(a.dd.pctPartidos * 100) + "% de drive y " + Math.round(a.rr.pctPartidos * 100) + "% de revés" : "falta un lado para comparar"]
+  ];
+  card.innerHTML = `<div class="fifa-top">
+      <div>${avatarHTML(j.id, "av av-lg")}</div>
+      <div class="fifa-nom"><b>${esc(j.nombre)}</b>
+        <span>${s.partidos} partidos · ${s.pf} juegos a favor</span></div>
+    </div>
+    <div class="fifa-radar">${radarSVG(vals, tenue)}
+      <div class="fifa-ejes">${ATTRS.map(([k, txt], i) => `<span>${txt}<b>${Math.round(vals[i] * 100)}</b></span>`).join("")}</div>
+    </div>
+    <p class="muted small fifa-nota">Cada eje va de 0 a 100 comparado con el grupo: 100 es el mejor del grupo en ese atributo, 0 el peor. No hay máximos inventados.</p>
+    <p class="muted small fifa-nota"><b>${a.partidos}</b> ${a.partidos === 1 ? "partido entra" : "partidos entran"} en el cálculo${tenue ? " · con menos de cinco el dibujo es una referencia, no una conclusión" : ""}.</p>
+    <div class="fifa-lista">${filas.map(([t, v]) => `<div class="lado-row"><span>${t}</span><b>${esc(v)}</b></div>`).join("")}</div>`;
+  return card;
+}
+
 /* ---------- vista: perfil ---------- */
 function vistaJugador(id) {
   marcarTab("jugadores");
@@ -638,6 +744,8 @@ function vistaJugador(id) {
     <button class="btn alt" id="editar-ficha" style="margin-top:12px">Editar ficha</button>`;
   app.appendChild(ficha);
   $("#editar-ficha").onclick = () => { location.hash = "#/mi-perfil/" + j.id; };
+  const fifa = tarjetaFifa(id);
+  if (fifa) app.appendChild(fifa);
   if (j.jugadas && j.jugadas.length) {
     app.appendChild(el("div", "sec", "Jugadas cómodas"));
     const cj = el("div", "card");

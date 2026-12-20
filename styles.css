@@ -87,6 +87,17 @@ main{padding:14px 14px 8px;max-width:640px;margin:0 auto}
 .barra em{font-style:normal;font-size:11px;color:var(--ink2);width:34px;text-align:right}
 .chart .bar.ult i{background:#8fd14f}
 
+.fifa .fifa-top{display:flex;align-items:center;gap:12px}
+.fifa-nom b{font-size:18px;display:block}
+.fifa-nom span{font-size:11px;color:var(--ink2)}
+.fifa-radar{display:flex;align-items:center;gap:6px;margin:10px 0 0}
+.radar{width:58%;max-width:200px;height:auto}
+.fifa-ejes{display:flex;flex-direction:column;gap:5px;flex:1}
+.fifa-ejes span{display:flex;justify-content:space-between;font-size:11px;color:var(--ink2);font-weight:700}
+.fifa-ejes b{color:var(--ink)}
+.fifa-nota{margin:8px 0 0}
+.fifa-lista{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+
 /* tabs */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs a{flex:1;text-align:center;padding:8px 0 6px;font-size:10px;font-weight:700;color:#8a9a93;letter-spacing:.02em}
