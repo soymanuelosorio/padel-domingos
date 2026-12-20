@@ -98,6 +98,7 @@ main{padding:14px 14px 8px;max-width:640px;margin:0 auto}
 .fifa-nota{margin:8px 0 0}
 .fifa-lista{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 
+.lado-frase{font-size:15px;font-weight:800;letter-spacing:-.01em;margin:2px 0 8px;line-height:1.25}
 /* bienvenida */
 .inicio-intro{margin:2px 0 12px}
 /* bienvenida: sugerencia de dupla */

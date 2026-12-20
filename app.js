@@ -536,7 +536,7 @@ function bloqueLados(app) {
       wrap.appendChild(c); return;
     }
     c.innerHTML = `<b class="lado-t">${txt}</b>
-      <div class="lado-big">${d.partGan} de ${d.partidos}<em>partidos ganados</em></div>
+      <div class="lado-frase">Jugó ${d.partidos} y ganó ${d.partGan}</div>
       <div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>
       <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
       <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
@@ -735,7 +735,7 @@ function vistaJugadores() {
         wrapG.appendChild(c); return;
       }
       c.innerHTML = `<b class="lado-t">${txt}</b>
-        <div class="lado-big">${d.partGan} de ${d.partidos}<em>partidos ganados</em></div>
+        <div class="lado-frase">Jugó ${d.partidos} y ganó ${d.partGan}</div>
         <div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>
         <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
         <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
@@ -757,7 +757,7 @@ function ladoFrase(t, d) {
 }
 function ladoPctTxt(d) {
   if (!d.partidos) return "sin partidos";
-  if (d.partidos < MIN_LADO) return "faltan partidos para un porcentaje";
+  if (d.partidos < MIN_LADO) return "aún son pocos partidos";
   return Math.round(d.pctPartidos * 100) + "% de victorias";
 }
 function resumenLados(dd, rr) {
@@ -986,7 +986,7 @@ function vistaJugador(id) {
         return;
       }
       c.innerHTML = `<b class="lado-t">${txt}</b>
-        <div class="lado-big">${d.partGan} de ${d.partidos}<em>partidos ganados</em></div>
+        <div class="lado-frase">Jugó ${d.partidos} y ganó ${d.partGan}</div>
         <div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>
         <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
         <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
