@@ -192,6 +192,110 @@ function marcarTab(name) {
   window.scrollTo(0, 0);
 }
 
+/* ---------- vista: bienvenida ---------- */
+function parejasJugadas() {
+  const m = new Map();
+  const ord = jornadasOrden(S.datos.jornadas);
+  ord.forEach((j, ji) => {
+    (j.partidos || []).forEach(p => {
+      [p.a, p.b].forEach(ids => {
+        const key = ids.slice().sort().join("|");
+        const r = m.get(key) || { ids: ids.slice().sort(), veces: 0, ultima: null, ultimaJ: -1 };
+        r.veces++;
+        if (j.fecha && (!r.ultima || j.fecha > r.ultima)) { r.ultima = j.fecha; r.ultimaJ = ji; }
+        m.set(key, r);
+      });
+    });
+  });
+  return m;
+}
+function sugerenciaDupla() {
+  const fijos = S.datos.jugadores.filter(j => j.tipo === "fijo").map(j => j.id).sort();
+  if (fijos.length < 4) return null;
+  const m = parejasJugadas();
+  const combos = [];
+  for (let i = 0; i < fijos.length; i++) {
+    for (let k = i + 1; k < fijos.length; k++) {
+      const ids = [fijos[i], fijos[k]].sort();
+      const r = m.get(ids.join("|")) || { ids, veces: 0, ultima: null, ultimaJ: -1 };
+      combos.push({ ids, veces: r.veces, ultima: r.ultima, ultimaJ: r.ultimaJ });
+    }
+  }
+  if (!combos.length) return null;
+  combos.sort((a, b) => a.veces - b.veces || String(a.ultima || "").localeCompare(String(b.ultima || "")));
+  const c = combos[0];
+  const ord = jornadasOrden(S.datos.jornadas);
+  const desde = c.ultimaJ >= 0 ? ord.length - 1 - c.ultimaJ : 0;
+  let porque;
+  if (!c.veces) porque = "Nunca han jugado juntos en los partidos anotados.";
+  else if (c.veces === 1) porque = "Solo han jugado juntos una vez" + (c.ultima ? ", el " + fechaLarga(c.ultima) : "") + ".";
+  else porque = "Han jugado juntos " + c.veces + " veces" + (c.ultima ? "; la última fue el " + fechaLarga(c.ultima) : "") + (desde > 0 ? ", hace " + desde + (desde === 1 ? " jornada" : " jornadas") : "") + ".";
+  return { ids: c.ids, veces: c.veces, porque };
+}
+function vistaInicio() {
+  marcarTab("");
+  const app = $("#app"); app.innerHTML = "";
+  const nJ = S.datos.jornadas.length;
+  const nP = S.datos.jornadas.reduce((a, j) => a + (j.partidos ? j.partidos.length : 0), 0);
+  const conDur = S.datos.jornadas.reduce((a, j) => a + (j.partidos || []).filter(p => p.dur).length, 0);
+  const durTot = S.datos.jornadas.reduce((a, j) => a + (j.partidos || []).reduce((x, p) => x + (p.dur || 0), 0), 0);
+  const activos = S.datos.jugadores.filter(j => ((S.stats.porJugador[j.id] || {}).partidos || 0) > 0).length;
+
+  app.appendChild(el("div", "sec", "El grupo en números"));
+  const g = el("div", "grid");
+  g.appendChild(el("div", "stat", `<b>${nJ}</b><span>Jornadas</span>`));
+  g.appendChild(el("div", "stat", `<b>${nP}</b><span>Partidos con detalle</span>`));
+  g.appendChild(el("div", "stat", `<b>${activos}</b><span>Jugadores con partidos</span>`));
+  g.appendChild(el("div", "stat", `<b>${conDur ? Math.round(durTot / conDur) + " min" : "—"}</b><span>Duración media</span>`));
+  app.appendChild(g);
+
+  const st = S.stats.porJugador;
+  const top = S.datos.jugadores.filter(j => j.tipo === "fijo" && st[j.id] && st[j.id].partidos)
+    .sort((a, b) => st[b.id].promPartido - st[a.id].promPartido).slice(0, 3);
+  if (top.length) {
+    app.appendChild(el("div", "sec", "Arriba en el ranking"));
+    const c = el("div", "card pad0");
+    top.forEach((j, i) => {
+      const s = st[j.id];
+      const row = el("a", "rk", `
+        <div class="pos">${i + 1}</div>
+        <div class="who"><div class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></div>
+          <span>${s.pf} a favor · ${s.pc} contra · <b class="${s.balance >= 0 ? "up" : "down"}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span></div>
+        <div class="big">${n2(s.promPartido)}</div>
+        <div class="go"><em>Ver ficha</em><span>›</span></div>`);
+      row.href = "#/jugador/" + j.id;
+      c.appendChild(row);
+    });
+    app.appendChild(c);
+    app.appendChild(el("p", "muted small rk-nota", "El número son los juegos ganados por partido."));
+  }
+
+  const PL = S.stats.porLado || {};
+  const pdG = cerrarLado(PL.drive || ladoNuevo()), prG = cerrarLado(PL.reves || ladoNuevo());
+  if (pdG.partidos || prG.partidos) {
+    app.appendChild(el("div", "sec", "Drive y revés del grupo"));
+    const c = el("div", "card");
+    [["Drive", pdG], ["Revés", prG]].forEach(([txt, d]) => {
+      c.innerHTML += `<div class="lado-row"><span>${txt}</span><b>${d.partidos ? Math.round(d.pctPartidos * 100) + "% · " + d.partGan + " de " + d.partidos : "sin datos"}</b></div>`;
+    });
+    app.appendChild(c);
+  }
+
+  app.appendChild(el("div", "sec", "Para arrancar hoy"));
+  const sug = sugerenciaDupla();
+  if (!sug) {
+    app.appendChild(el("div", "card", `<p class="muted small" style="margin:0">Todavía no hay suficientes partidos anotados para sugerir una pareja con criterio.</p>`));
+  } else {
+    const c = el("div", "card sug");
+    const st2 = S.stats.porJugador;
+    c.innerHTML = `<div class="sug-dupla">${sug.ids.map(id => `<div class="sug-p">${avatarHTML(id, "av")}<b>${esc(nombre(id))}</b></div>`).join('<span class="sug-y">y</span>')}</div>
+      <p class="sug-por">${esc(sug.porque)} Es la dupla que menos repite, así que rota sola cada domingo.</p>
+      <button class="btn" id="sug-anotar" type="button">Anotar un partido</button>`;
+    app.appendChild(c);
+    $("#sug-anotar").onclick = () => { location.hash = "#/anotar"; };
+  }
+}
+
 /* ---------- vista: ranking ---------- */
 function diferenciaJuegos(s, arriba, nom) {
   const n = Math.min(s.partidos || 0, arriba.partidos || 0);
@@ -2331,11 +2435,12 @@ function vistaMiPerfil(id) {
 
 /* ---------- router ---------- */
 function ruta() {
-  const h = location.hash || "#/estadisticas";
+  const h = location.hash || "#/inicio";
   const [, v, id] = h.split("/");
   const app = $("#app");
   if (app) { app.classList.remove("in"); void app.offsetWidth; app.classList.add("in"); }
-  if (v === "jornadas") vistaJornadas();
+  if (v === "inicio") vistaInicio();
+  else if (v === "jornadas") vistaJornadas();
   else if (v === "estadisticas") vistaEstadisticas(id);
   else if (v === "ranking") vistaEstadisticas("ranking");
   else if (v === "jornada") vistaJornada(id);
@@ -2345,7 +2450,7 @@ function ruta() {
   else if (v === "anotar") anotarPartido(id);
   else if (v === "editar") { const jj = S.datos.jornadas.find(x => x.id === id); if (jj) editorJornada(jj); else vistaJornadas(); }
   else if (v === "mi-perfil") vistaMiPerfil(id);
-  else vistaEstadisticas();
+  else vistaInicio();
   animar($("#app"));
 }
 async function init() {
