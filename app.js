@@ -7,7 +7,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const n1 = v => (Math.round(v * 100) / 100).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
 const n2 = v => (Math.round(v * 100) / 100).toFixed(2);
 
-const S = { datos: null, stats: null, api: null };
+const S = { datos: null, stats: null, api: null, todas: [], nombres: {} };
 
 function fechaCorta(iso) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -17,7 +17,12 @@ function fechaLarga(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return `${d} de ${MESL[m - 1]} de ${y}`;
 }
-function jugador(id) { return S.datos.jugadores.find(j => j.id === id) || { id, nombre: id, tipo: "invitado" }; }
+function jugador(id) {
+  const j = S.datos.jugadores.find(x => x.id === id);
+  if (j) return j;
+  const nom = (S.nombres && S.nombres[id]) || id;
+  return { id, nombre: nom, tipo: "invitado" };
+}
 function nombre(id) { return jugador(id).nombre; }
 function nombrePareja(p) { return p.map(nombre).join(" y "); }
 
@@ -166,6 +171,18 @@ function calcular(datos) {
   return { porJugador: st, porJornada, enBloque, porLado };
 }
 
+/* ---------- estado de los datos (archivadas aparte) ---------- */
+function aplicarDatos(d) {
+  if (!d || !d.jornadas) return;
+  S.todas = d.jornadas.slice();
+  S.nombres = {};
+  S.todas.forEach(j => (j.partidos || []).forEach(p => {
+    if (p.nombres) Object.keys(p.nombres).forEach(k => { S.nombres[k] = p.nombres[k]; });
+  }));
+  S.datos = Object.assign({}, d, { jornadas: S.todas.filter(j => !j.archivada) });
+  S.stats = calcular(S.datos);
+}
+
 /* ---------- orden de jornadas ---------- */
 function jornadasOrden(jornadas) {
   const con = jornadas.filter(j => j.fecha).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
@@ -270,16 +287,7 @@ function vistaInicio() {
     app.appendChild(el("p", "muted small rk-nota", "El número son los juegos ganados por partido."));
   }
 
-  const PL = S.stats.porLado || {};
-  const pdG = cerrarLado(PL.drive || ladoNuevo()), prG = cerrarLado(PL.reves || ladoNuevo());
-  if (pdG.partidos || prG.partidos) {
-    app.appendChild(el("div", "sec", "Drive y revés del grupo"));
-    const c = el("div", "card");
-    [["Drive", pdG], ["Revés", prG]].forEach(([txt, d]) => {
-      c.innerHTML += `<div class="lado-row"><span>${txt}</span><b>${d.partidos ? "ganó " + d.partGan + " de " + d.partidos + " partidos" : "no se jugó"}</b></div>`;
-    });
-    app.appendChild(c);
-  }
+  bloqueLadosGrupo(app, "corto");
 
   app.appendChild(el("div", "sec", "Para arrancar hoy"));
   const sug = sugerenciaDupla();
@@ -408,6 +416,37 @@ function vistaJornadas() {
   });
   app.appendChild(card);
   app.appendChild(el("p", "muted small", "Las jornadas de noviembre vienen del resumen del papel: hay totales por jugador pero no el detalle de cada partido."));
+  const arch = (S.todas || []).filter(j => j.archivada);
+  if (arch.length) {
+    const d = el("details", "pliegue");
+    d.innerHTML = `<summary>Jornadas archivadas (${arch.length})</summary>`;
+    const c = el("div", "card pad0");
+    arch.slice().reverse().forEach(j => {
+      const n = (j.partidos || []).length;
+      const fila = el("div", "rk");
+      fila.innerHTML = `<div class="who"><b>${esc(tituloJornada(j))}</b><span>${n ? n + " partido" + (n === 1 ? "" : "s") : "solo totales"} · archivada</span></div>`;
+      const b = el("button", "btn alt", "Recuperar");
+      b.type = "button";
+      b.style.cssText = "width:auto;margin:0;padding:9px 14px;font-size:13px";
+      b.onclick = async () => {
+        b.disabled = true; b.textContent = "Recuperando…";
+        const r = await recuperarJornadaRemota(j.id).catch(() => null);
+        if (r && r.ok) {
+          if (r.datos) aplicarDatos(r.datos);
+          else { delete j.archivada; aplicarDatos({ jugadores: S.datos.jugadores, bloques: S.datos.bloques, jornadas: S.todas }); }
+          toast("Jornada recuperada");
+          vistaJornadas();
+        } else {
+          b.disabled = false; b.textContent = "Recuperar";
+          toast((r && r.error) || "No se pudo recuperar");
+        }
+      };
+      fila.appendChild(b);
+      c.appendChild(fila);
+    });
+    d.appendChild(c);
+    app.appendChild(d);
+  }
 }
 
 /* ---------- vista: detalle de jornada ---------- */
@@ -486,19 +525,19 @@ function vistaJornada(id) {
     bEdit.onclick = () => { location.hash = "#/editar/" + j.id; };
     acc.appendChild(bEdit);
   }
-  const bDel = el("button", "btn alt peligro", "Borrar esta jornada");
+  const bDel = el("button", "btn alt peligro", "Archivar esta jornada");
   bDel.onclick = async () => {
-    if (!confirm("¿Borrar la jornada " + tituloJornada(j) + "? No se puede deshacer.")) return;
-    bDel.disabled = true; bDel.textContent = "Borrando…";
-    const r = await borrarJornadaRemota(j.id).catch(() => null);
+    if (!confirm("¿Archivar la jornada " + tituloJornada(j) + "? Deja de salir en la app, pero la puedes recuperar desde Jornadas.")) return;
+    bDel.disabled = true; bDel.textContent = "Archivando…";
+    const r = await archivarJornadaRemota(j.id).catch(() => null);
     if (r && r.ok) {
-      if (r.datos) { S.datos = r.datos; S.stats = calcular(S.datos); }
-      else { S.datos.jornadas = S.datos.jornadas.filter(x => x.id !== j.id); S.stats = calcular(S.datos); }
-      toast("Jornada borrada");
+      if (r.datos) aplicarDatos(r.datos);
+      else { const jj = (S.todas || []).find(x => x.id === j.id); if (jj) jj.archivada = true; aplicarDatos({ jugadores: S.datos.jugadores, bloques: S.datos.bloques, jornadas: S.todas }); }
+      toast("Jornada archivada");
       location.hash = "#/jornadas";
     } else {
-      bDel.disabled = false; bDel.textContent = "Borrar esta jornada";
-      toast((r && r.error) || "No se pudo borrar");
+      bDel.disabled = false; bDel.textContent = "Archivar esta jornada";
+      toast((r && r.error) || "No se pudo archivar");
     }
   };
   acc.appendChild(bDel);
@@ -524,10 +563,12 @@ function vistaEstadisticas(seg) {
   else cuerpoResumen(app);
 }
 
-function bloqueLados(app) {
+function bloqueLadosGrupo(app, modo) {
   const PL = S.stats.porLado || {};
   const pd = cerrarLado(PL.drive || ladoNuevo()), pr = cerrarLado(PL.reves || ladoNuevo());
   if (!pd.partidos && !pr.partidos) return;
+  const corto = modo === "corto";
+  app.appendChild(el("div", "sec", "Drive y revés del grupo"));
   const wrap = el("div", "lados");
   [["Drive", pd], ["Revés", pr]].forEach(([txt, d]) => {
     const c = el("div", "lado-c");
@@ -535,12 +576,14 @@ function bloqueLados(app) {
       c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">El grupo no jugó ningún partido de ${txt.toLowerCase()} con el lado anotado.</p>`;
       wrap.appendChild(c); return;
     }
+    const filas = [];
+    if (d.partidos >= MIN_LADO) filas.push(["Porcentaje", ladoPctTxt(d)]);
+    if (!corto) {
+      filas.push(["Juegos a favor", d.pf], ["Juegos contra", d.pc], ["Duración media", d.conDur ? minTxt(d.durMedia) : "sin duración anotada"]);
+    }
     c.innerHTML = `<b class="lado-t">${txt}</b>
-      <div class="lado-frase">El grupo jugó ${d.partidos} y ganó ${d.partGan}</div>
-      ${d.partidos >= MIN_LADO ? `<div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>` : ""}
-      <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
-      <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
-      <div class="lado-row"><span>Duración media</span><b>${d.conDur ? minTxt(d.durMedia) : "sin duración anotada"}</b></div>`;
+      <div class="lado-frase">El grupo jugó ${d.partidos} y ganó ${d.partGan}</div>` +
+      filas.map(([t, v]) => `<div class="lado-row"><span>${t}</span><b>${v}</b></div>`).join("");
     wrap.appendChild(c);
   });
   app.appendChild(wrap);
@@ -582,8 +625,7 @@ function cuerpoResumen(app) {
     app.appendChild(el("p", "muted small", `Cada barra suma los juegos de todos los que jugaron ese día; por eso un partido cuenta en los dos jugadores de cada pareja. Media: ${n2(prom)} por jornada. La última va en verde claro.`));
   }
 
-  app.appendChild(el("div", "sec", "Drive y revés del grupo"));
-  bloqueLados(app);
+  bloqueLadosGrupo(app, "completo");
 
   const par = statsParejas().filter(x => x.partidos >= 2).slice(0, 6);
   if (par.length) {
@@ -722,31 +764,7 @@ function vistaJugadores() {
     app.appendChild(cr2);
   }
 
-  // drive y revés del grupo
-  const PL = S.stats.porLado || {};
-  const pdG = cerrarLado(PL.drive || ladoNuevo()), prG = cerrarLado(PL.reves || ladoNuevo());
-  if (pdG.partidos || prG.partidos) {
-    app.appendChild(el("div", "sec", "Drive y revés del grupo"));
-    const wrapG = el("div", "lados");
-    [["Drive", pdG], ["Revés", prG]].forEach(([txt, d]) => {
-      const c = el("div", "lado-c");
-      if (!d.partidos) {
-        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">De ${txt.toLowerCase()} no se jugó ningún partido con el lado anotado.</p>`;
-        wrapG.appendChild(c); return;
-      }
-      c.innerHTML = `<b class="lado-t">${txt}</b>
-        <div class="lado-frase">Jugó ${d.partidos} y ganó ${d.partGan}</div>
-        <div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>
-        <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
-        <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
-        ${d.conDur ? `<div class="lado-row"><span>Duración media</span><b>${minTxt(d.durMedia)}</b></div>` : `<div class="lado-row"><span>Duración media</span><b>sin duración anotada</b></div>`}`;
-      wrapG.appendChild(c);
-    });
-    app.appendChild(wrapG);
-    app.appendChild(el("p", "muted small", resumenLados(pdG, prG)));
-    const sinG = (PL.sin || ladoNuevo()).partidos;
-    app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo los partidos con el lado anotado${sinG ? `; quedan ${sinG} sin lado` : ""}.`));
-  }
+  bloqueLadosGrupo(app, "completo");
 
 }
 
@@ -1169,11 +1187,16 @@ function anotarPartido(fechaPre) {
     const b = sets.filter(x => x[0] != null && x[1] != null && x[1] > x[0]).length;
     return a === b ? null : a > b;
   }
-  function setsValidos() {
+  function estadoMarcador() {
     const us = sets.filter(x => x[0] != null && x[1] != null);
-    if (us.length < 2) return "Faltan los juegos de al menos dos sets";
-    if (us.some(x => x[0] === x[1])) return "Un set no puede quedar empatado";
-    return null;
+    if (us.length < 2) return { ok: false, msg: "Faltan los juegos de al menos dos sets." };
+    const iEmp = sets.findIndex(x => x[0] != null && x[1] != null && x[0] === x[1]);
+    if (iEmp >= 0) return { ok: false, msg: "El set " + (iEmp + 1) + " va empatado: revisa los juegos." };
+    const a = us.filter(x => x[0] > x[1]).length, b = us.filter(x => x[1] > x[0]).length;
+    if (a === b) return { ok: false, msg: "El marcador va empatado: revisa los juegos." };
+    const ganaA = a > b;
+    if ((ganaA && ganador !== "a") || (!ganaA && ganador !== "b")) return { ok: false, msg: "Con estos juegos gana la otra pareja: revisa el marcador o vuelve atrás." };
+    return { ok: true, msg: "El marcador cuadra con el ganador." };
   }
 
   function barra() {
@@ -1264,8 +1287,7 @@ function anotarPartido(fechaPre) {
         inp.oninput = () => {
           const v = parseInt(inp.value, 10);
           sets[i][idx] = isNaN(v) ? null : v;
-          const av = document.querySelector("#aviso");
-          if (av) av.textContent = avisoTexto();
+          refrescarAviso();
         };
         box.appendChild(inp);
       });
@@ -1277,18 +1299,21 @@ function anotarPartido(fechaPre) {
     app.appendChild(cardS);
     const av = el("div", "note");
     av.id = "aviso";
-    av.textContent = avisoTexto();
     app.appendChild(av);
     const seg2 = el("button", "btn", "Seguir");
     seg2.onclick = () => {
-      const err = setsValidos();
-      if (err) return toast(err);
-      const g = ganaA();
-      if (g === null) return toast("El marcador no dice quién ganó");
-      if ((g && ganador !== "a") || (!g && ganador !== "b")) return toast("El marcador dice que ganó la otra pareja");
+      const est = estadoMarcador();
+      if (!est.ok) return toast(est.msg);
       paso = 3; pintar();
     };
     app.appendChild(seg2);
+    function refrescarAviso() {
+      const est = estadoMarcador();
+      av.textContent = est.msg;
+      av.className = "note" + (est.ok ? " ok" : "");
+      seg2.disabled = !est.ok;
+    }
+    refrescarAviso();
     const atras = el("button", "btn alt", "Atrás");
     atras.onclick = () => { paso = 1; pintar(); };
     app.appendChild(atras);
@@ -1301,14 +1326,6 @@ function anotarPartido(fechaPre) {
         pintar();
       };
     });
-  }
-
-  function avisoTexto() {
-    const us = sets.filter(x => x[0] != null && x[1] != null);
-    if (!us.length) return "Toca los juegos de cada set.";
-    const g = ganaA();
-    if (g === null) return us.length < 2 ? "Faltan sets." : "El marcador va empatado: revisa los juegos.";
-    return (g && ganador === "a") || (!g && ganador === "b") ? "El marcador cuadra con el ganador." : "Ojo: con estos juegos gana la otra pareja.";
   }
 
   function partidoActual() {
@@ -1355,7 +1372,7 @@ function anotarPartido(fechaPre) {
       if (existente && existente.id) payload.id = existente.id;
       const r = await guardarJornada(payload).catch(() => null);
       if (r && r.ok) {
-        if (r.datos) { S.datos = r.datos; S.stats = calcular(S.datos); }
+        if (r.datos) aplicarDatos(r.datos);
         confeti();
         toast("Partido guardado");
         setTimeout(() => { location.hash = "#/jornada/" + (r.id || fecha); }, 700);
@@ -1373,17 +1390,47 @@ function anotarPartido(fechaPre) {
   pintar();
 }
 
-async function borrarJornadaRemota(id) {
+async function archivarJornadaRemota(id) {
   const api = (window.CONFIG && window.CONFIG.API_URL) || "";
   if (!api) {
-    const local = JSON.parse(localStorage.getItem("padel_local") || "[]");
-    localStorage.setItem("padel_local", JSON.stringify(local.filter(x => x.id !== id)));
+    const j = (S.todas || []).find(x => x.id === id);
+    if (j) j.archivada = true;
     return { ok: true, local: true };
   }
   const r = await fetch(api, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ action: "borrar", id })
+    body: JSON.stringify({ action: "archivar", id })
+  });
+  return await r.json();
+}
+
+async function recuperarJornadaRemota(id) {
+  const api = (window.CONFIG && window.CONFIG.API_URL) || "";
+  if (!api) {
+    const j = (S.todas || []).find(x => x.id === id);
+    if (j) delete j.archivada;
+    return { ok: true, local: true };
+  }
+  const r = await fetch(api, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "recuperar", id })
+  });
+  return await r.json();
+}
+
+async function crearJugadorRemoto(j) {
+  const api = (window.CONFIG && window.CONFIG.API_URL) || "";
+  if (!api) {
+    S.nombres[j.id] = j.nombre;
+    S.datos.jugadores.push(Object.assign({ completo: j.nombre }, j));
+    return { ok: true, local: true };
+  }
+  const r = await fetch(api, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "jugador", jugador: j })
   });
   return await r.json();
 }
@@ -1646,11 +1693,26 @@ function editorJornada(pre) {
     });
   }
 
-  $("#add-inv").onclick = () => {
+  $("#add-inv").onclick = async () => {
     const v = $("#nuevo").value.trim();
     if (!v) return;
     const id = v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
-    if (!S.datos.jugadores.find(j => j.id === id)) S.datos.jugadores.push({ id, nombre: v, completo: v, tipo: "invitado" });
+    if (!id) return toast("Escribe un nombre");
+    if (S.datos.jugadores.find(j => j.id === id)) {
+      sel.add(id); $("#nuevo").value = ""; pintarChips(); pintarParejas(); return;
+    }
+    const btn = $("#add-inv");
+    btn.disabled = true; btn.textContent = "…";
+    const r = await crearJugadorRemoto({ id, nombre: v, tipo: "invitado" }).catch(() => null);
+    btn.disabled = false; btn.textContent = "+";
+    if (r && r.ok && r.datos) {
+      aplicarDatos(r.datos);
+      toast("Invitado agregado");
+    } else {
+      S.datos.jugadores.push({ id, nombre: v, completo: v, tipo: "invitado" });
+      S.nombres[id] = v;
+      toast("Se anota, pero el nombre no quedó guardado en la hoja");
+    }
     sel.add(id); $("#nuevo").value = ""; pintarChips(); pintarParejas();
   };
   $("#mas-set").onclick = () => { if (sets.length < 3) { sets.push([null, null]); pintarJuegos(); } };
@@ -1677,6 +1739,9 @@ function editorJornada(pre) {
       const l = {};
       p.a.concat(p.b).forEach(id => { if (ladoValido(p.lados && p.lados[id])) l[id] = p.lados[id]; });
       if (Object.keys(l).length) o.lados = l;
+      const nom = {};
+      p.a.concat(p.b).forEach(id => { if (!S.datos.jugadores.find(j => j.id === id) && S.nombres[id]) nom[id] = S.nombres[id]; });
+      if (Object.keys(nom).length) o.nombres = nom;
       return o;
     });
     const jornada = { fecha: $("#fecha").value || null, partidos: limpios };
@@ -1697,7 +1762,7 @@ function editorJornada(pre) {
         confeti();
         toast(yaHabia ? "Actualicé la jornada de esa fecha" : "Jornada guardada");
         if (r.datos) {
-          S.datos = r.datos; S.stats = calcular(S.datos);
+          aplicarDatos(r.datos);
           const clave = x => x.id + "|" + x.fam + "|" + x.niv;
           const yaEstaban = new Set(antesInsig.map(clave));
           S.nuevas = insigniasLogradas().filter(x => !yaEstaban.has(clave(x)))
@@ -2436,7 +2501,7 @@ function vistaMiPerfil(id) {
       est.hidden = false; est.className = "estado"; est.textContent = "Guardando…";
       const r = await guardarPerfilRemoto(quien, perfil).catch(() => null);
       if (r && r.ok) {
-        if (r.datos) { S.datos = r.datos; S.stats = calcular(S.datos); }
+        if (r.datos) aplicarDatos(r.datos);
         else Object.assign(jugador(quien), perfil);
         est.className = "estado ok"; est.textContent = "Ficha guardada ✓";
         confeti();
@@ -2492,9 +2557,8 @@ async function init() {
   window.addEventListener("hashchange", ruta);
   esqueleto();
   const { datos, origen } = await cargarDatos();
-  S.datos = datos;
-  S.stats = calcular(datos);
-  const nJ = datos.jornadas.length;
+  aplicarDatos(datos);
+  const nJ = S.datos.jornadas.length;
   setSub(`${nJ} jornadas · ${origen === "hoja" ? "en línea" : "histórico del papel"}`);
   ruta();
 }
