@@ -367,32 +367,6 @@ function vistaJornada(id) {
 function vistaJugadores() {
   marcarTab("jugadores");
   const app = $("#app"); app.innerHTML = "";
-  // drive y revés del grupo
-  const PL = S.stats.porLado || {};
-  const pdG = cerrarLado(PL.drive || ladoNuevo()), prG = cerrarLado(PL.reves || ladoNuevo());
-  if (pdG.partidos || prG.partidos) {
-    app.appendChild(el("div", "sec", "Drive y revés del grupo"));
-    const wrapG = el("div", "lados");
-    [["Drive", pdG], ["Revés", prG]].forEach(([txt, d]) => {
-      const c = el("div", "lado-c");
-      if (!d.partidos) {
-        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">Sin partidos con este lado anotado.</p>`;
-        wrapG.appendChild(c); return;
-      }
-      c.innerHTML = `<b class="lado-t">${txt}</b>
-        <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>ganados de ${d.partidos}</em></div>
-        <div class="lado-row"><span>Partidos jugados</span><b>${d.partidos}</b></div>
-        <div class="lado-row"><span>Ganados</span><b>${d.partGan}</b></div>
-        <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
-        ${d.conDur ? `<div class="lado-row"><span>Duración media</span><b>${minTxt(d.durMedia)}</b></div>` : `<div class="lado-row"><span>Duración media</span><b>sin datos</b></div>`}`;
-      wrapG.appendChild(c);
-    });
-    app.appendChild(wrapG);
-    const sinG = (PL.sin || ladoNuevo()).partidos;
-    app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo los partidos con el lado anotado${sinG ? `; quedan ${sinG} sin lado` : ""}.`));
-  }
-
-  app.appendChild(el("div", "sec", "Jugadores"));
   const card = el("div", "card pad0");
   const parejas = statsParejas();
   if (parejas.length) {
@@ -439,6 +413,31 @@ function vistaJugadores() {
         <div class="pbig">${esc(r.valor)}<em>${esc(r.unidad)}</em></div>`));
     });
     app.appendChild(cr2);
+  }
+
+  // drive y revés del grupo
+  const PL = S.stats.porLado || {};
+  const pdG = cerrarLado(PL.drive || ladoNuevo()), prG = cerrarLado(PL.reves || ladoNuevo());
+  if (pdG.partidos || prG.partidos) {
+    app.appendChild(el("div", "sec", "Drive y revés del grupo"));
+    const wrapG = el("div", "lados");
+    [["Drive", pdG], ["Revés", prG]].forEach(([txt, d]) => {
+      const c = el("div", "lado-c");
+      if (!d.partidos) {
+        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">Sin partidos con este lado anotado.</p>`;
+        wrapG.appendChild(c); return;
+      }
+      c.innerHTML = `<b class="lado-t">${txt}</b>
+        <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>ganados de ${d.partidos}</em></div>
+        <div class="lado-row"><span>Partidos jugados</span><b>${d.partidos}</b></div>
+        <div class="lado-row"><span>Ganados</span><b>${d.partGan}</b></div>
+        <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
+        ${d.conDur ? `<div class="lado-row"><span>Duración media</span><b>${minTxt(d.durMedia)}</b></div>` : `<div class="lado-row"><span>Duración media</span><b>sin datos</b></div>`}`;
+      wrapG.appendChild(c);
+    });
+    app.appendChild(wrapG);
+    const sinG = (PL.sin || ladoNuevo()).partidos;
+    app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo los partidos con el lado anotado${sinG ? `; quedan ${sinG} sin lado` : ""}.`));
   }
 
   app.appendChild(el("div", "sec", "Jugadores"));
