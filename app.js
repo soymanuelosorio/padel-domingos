@@ -193,6 +193,13 @@ function marcarTab(name) {
 }
 
 /* ---------- vista: ranking ---------- */
+function diferenciaJuegos(s, arriba, nom) {
+  const n = Math.min(s.partidos || 0, arriba.partidos || 0);
+  const juegos = Math.round((arriba.promPartido - s.promPartido) * n);
+  if (!n || juegos <= 0) return "";
+  return juegos + (juegos === 1 ? " juego menos que " : " juegos menos que ") + esc(nom) +
+    " en " + n + (n === 1 ? " partido" : " partidos");
+}
 function cuerpoRanking(app) {
   const st = S.stats.porJugador;
   const fijos = S.datos.jugadores.filter(j => j.tipo === "fijo" && st[j.id] && st[j.id].partidos)
@@ -201,29 +208,30 @@ function cuerpoRanking(app) {
     .sort((a, b) => st[b.id].promPartido - st[a.id].promPartido);
 
   app.appendChild(el("div", "sec", "Ranking general"));
+  app.appendChild(el("p", "muted small rk-nota", "El número son los juegos ganados por partido."));
   const card = el("div", "card pad0");
   fijos.forEach((j, i) => {
     const s = st[j.id];
     const bal = s.balance >= 0 ? "up" : "down";
-    const arriba = i > 0 ? st[fijos[i - 1].id].promPartido : null;
-    const falta = arriba == null ? "" : `<i class="falta">a ${n2(arriba - s.promPartido)} de ${esc(fijos[i - 1].nombre)}</i>`;
+    const dif = i > 0 ? diferenciaJuegos(s, st[fijos[i - 1].id], fijos[i - 1].nombre) : "";
     card.appendChild(el("a", "rk", `
       <div class="pos">${i + 1}</div>
       <div class="who"><div class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></div>
         <span>${s.pf} a favor · ${s.pc} contra · <b class="${bal}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span>
+        ${dif ? `<span class="dif">${dif}</span>` : ""}
       </div>
-      <div class="big">${n2(s.promPartido)}<em>juegos/partido</em>${falta}</div>`));
+      <div class="big">${n2(s.promPartido)}</div>`));
     card.lastChild.href = "#/jugador/" + j.id;
   });
   app.appendChild(card);
   const ayuda = el("details", "pliegue");
   ayuda.innerHTML = `<summary>Cómo se calcula</summary>
-    <p class="muted small">Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40, y cuatro juegos son un set. Un promedio de 8.39 son casi dos sets largos por partido. La distancia está en sets: se compara a los dos con los mismos partidos (los del que menos jugó) y la diferencia de juegos se divide por 4, que son los juegos de un set. Toca un jugador para ver su perfil.</p>`;
+    <p class="muted small">Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40, y cuatro juegos son un set. Un promedio de 8.39 son casi dos sets largos por partido. La distancia se dice en juegos: se comparan los dos con los mismos partidos (los del que menos jugó) y se multiplica la diferencia por partido por ese número de partidos. Toca un jugador para ver su perfil.</p>`;
   app.appendChild(ayuda);
 
   if (invitados.length) {
     const di = el("details", "pliegue");
-    di.innerHTML = `<summary>Invitados (${invitados.length})</summary>`;
+    di.innerHTML = `<summary>Invitados (${invitados.length}) · juegos ganados por partido</summary>`;
     const c2 = el("div", "card pad0");
     invitados.forEach((j, i) => {
       const s = st[j.id];
@@ -231,7 +239,7 @@ function cuerpoRanking(app) {
         <div class="pos">${i + 1}</div>
         <div class="who"><div class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></div><span class="tag">INVITADO</span>
           <span>${s.pf} a favor · ${s.pc} contra · ${s.partidos} partidos</span></div>
-        <div class="big">${n2(s.promPartido)}<em>juegos/partido</em></div>`));
+        <div class="big">${n2(s.promPartido)}</div>`));
       c2.lastChild.href = "#/jugador/" + j.id;
     });
     di.appendChild(c2);
