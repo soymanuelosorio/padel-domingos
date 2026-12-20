@@ -1510,12 +1510,13 @@ function rachaJugador(id) {
 }
 
 /* ---------- crónica como imagen ---------- */
-function compartirCronica(j, pts) {
+function lienzoCronica(j, pts) {
   const cv = document.createElement("canvas");
-  cv.width = 1080; cv.height = 1350;
+  const ALTO = 1440, BANDA = 1226;
+  cv.width = 1080; cv.height = ALTO;
   const g = cv.getContext("2d");
   const VERDE = "#0f3d2e", LIMA = "#c8f169", BLANCO = "#f4f7f5", GRIS = "#9fb6ad";
-  g.fillStyle = VERDE; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = VERDE; g.fillRect(0, 0, 1080, ALTO);
   g.fillStyle = LIMA; g.fillRect(0, 0, 1080, 14);
   const F = (w, sz) => w + " " + sz + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
   const txt = (t, x, y, w, sz, col, align) => { g.font = F(w, sz); g.fillStyle = col; g.textAlign = align || "left"; g.fillText(t, x, y); };
@@ -1578,16 +1579,31 @@ function compartirCronica(j, pts) {
     linea(y + 10); y += 66;
     txt("JUEGOS DEL DÍA", 80, y, "700", 28, GRIS);
     y += 56;
+    const paso = Math.min(46, Math.max(26, Math.floor((BANDA - 46 - y) / Math.max(1, ids.length - 1))));
     ids.forEach(id => {
       txt(nombre(id), 80, y, "700", 34, BLANCO);
       txt(String(pts[id]), 1000, y, "800", 34, LIMA, "right");
-      y += 46;
+      y += paso;
     });
   }
 
-  linea(1215);
-  txt("soymanuelosorio.github.io/padel-domingos", 80, 1272, "600", 28, GRIS);
+  // banda inferior: llamado a registrarse
+  g.fillStyle = LIMA; g.fillRect(0, BANDA, 1080, ALTO - BANDA);
+  g.fillStyle = "rgba(15,61,46,.22)"; g.fillRect(0, BANDA, 1080, 3);
+  const cta = "Registra los partidos con tus amigos en Pádel Free";
+  let tam = 44;
+  g.font = F("800", tam);
+  while (g.measureText(cta).width > 920 && tam > 22) { tam -= 2; g.font = F("800", tam); }
+  g.fillStyle = VERDE; g.textAlign = "center";
+  g.fillText(cta, 540, BANDA + 88);
+  g.font = F("600", 27); g.fillStyle = "rgba(15,61,46,.72)";
+  g.fillText("soymanuelosorio.github.io/padel-domingos", 540, BANDA + 142);
+  g.textAlign = "left";
+  return cv;
+}
 
+function compartirCronica(j, pts) {
+  const cv = lienzoCronica(j, pts);
   cv.toBlob(async (blob) => {
     if (!blob) { toast("No se pudo crear la imagen"); return; }
     const file = new File([blob], "cronica-" + (j.fecha || j.id) + ".png", { type: "image/png" });
