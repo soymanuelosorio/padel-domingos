@@ -297,7 +297,7 @@ function vistaInicio() {
 }
 
 /* ---------- vista: ranking ---------- */
-function juegosPorSet() {
+function datosJuegosSet() {
   let juegos = 0, sets = 0;
   S.datos.jornadas.forEach(j => (j.partidos || []).forEach(p => {
     (p.sets || []).forEach(st => {
@@ -305,9 +305,9 @@ function juegosPorSet() {
       juegos += st[0] + st[1]; sets++;
     });
   }));
-  if (sets < 10 || !juegos) return null;
-  return juegos / sets;
+  return { juegos, sets, div: sets >= 10 && juegos ? juegos / sets : null };
 }
+function juegosPorSet() { return datosJuegosSet().div; }
 function setsTxt2(v) {
   if (v <= 0.5) return "medio set";
   const ent = Math.floor(v), frac = v - ent;
@@ -349,8 +349,12 @@ function cuerpoRanking(app) {
   });
   app.appendChild(card);
   const ayuda = el("details", "pliegue");
+  const dj = datosJuegosSet();
   ayuda.innerHTML = `<summary>Cómo se calcula</summary>
-    <p class="muted small">Promedio por partido = juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40. La distancia se dice en sets: se comparan los dos con los mismos partidos (los del que menos jugó), esa diferencia de juegos se divide entre los juegos que de media tiene un set con los marcadores anotados (hoy ${n2(juegosPorSet() || 0)}) y se redondea al medio set. Toca un jugador para ver su perfil.</p>`;
+    <p class="muted small">El número grande es el promedio por partido: juegos ganados ÷ partidos jugados. Un juego es el punto que se gana después del 40.</p>
+    <p class="muted small">La distancia se dice en sets, en tres pasos. Uno: se comparan los dos jugadores con los mismos partidos, los del que menos jugó, y se multiplica la diferencia de promedio por ese número de partidos; eso da los juegos de diferencia. Dos: se divide entre los juegos que de media tiene un set, que salen de los sets realmente anotados (${dj.juegos} juegos en ${dj.sets} sets, ${n2(dj.div || 0)} por set), no de un número fijo. Tres: se redondea al medio set más cercano.</p>
+    <p class="muted small">Cada partido tiene dos o tres sets según cómo salga, y eso no cambia la cuenta: lo que se mide es cuántos juegos dura un set, no cuántos sets dura un partido.</p>
+    <p class="muted small">Toca un jugador para ver su perfil.</p>`;
   app.appendChild(ayuda);
 
   if (invitados.length) {
