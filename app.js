@@ -21,10 +21,47 @@ function jugador(id) { return S.datos.jugadores.find(j => j.id === id) || { id, 
 function nombre(id) { return jugador(id).nombre; }
 function nombrePareja(p) { return p.map(nombre).join(" y "); }
 
+/* ---------- lado de juego (drive / revés) ---------- */
+const LADO_TXT = { drive: "drive", reves: "revés" };
+function ladoValido(v) { return v === "drive" || v === "reves" ? v : null; }
+function ladoDe(p, id) { return (p && p.lados && ladoValido(p.lados[id])) || "sin"; }
+function nombresConLado(ids, lados) {
+  return ids.map(id => {
+    const l = lados ? ladoValido(lados[id]) : null;
+    return esc(nombre(id)) + (l ? ` <i class="lado ${l === "drive" ? "d" : "r"}">${LADO_TXT[l]}</i>` : "");
+  }).join(" y ");
+}
+function ladoNuevo() { return { pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setPerD: 0, partGan: 0 }; }
+function cerrarLado(l) {
+  l.balance = l.pf - l.pc;
+  l.promPartido = l.partidos ? l.pf / l.partidos : 0;
+  l.pctPartidos = l.partidos ? l.partGan / l.partidos : 0;
+  l.pctJuegos = (l.pf + l.pc) ? l.pf / (l.pf + l.pc) : 0;
+  l.pctSets = l.sets ? l.setsGan / l.sets : 0;
+  return l;
+}
+function segLado(ids, obj, onChange) {
+  const fila = el("div", "chips");
+  const vacio = ids.every(id => !ladoValido(obj[id]));
+  const b0 = el("button", "chip mini" + (vacio ? " on" : ""), "sin definir");
+  b0.type = "button";
+  b0.onclick = () => { ids.forEach(id => { delete obj[id]; }); onChange(); };
+  fila.appendChild(b0);
+  ids.forEach(id => {
+    const esD = obj[id] === "drive";
+    const b = el("button", "chip mini" + (esD ? " on" : ""), esc(nombre(id)));
+    b.type = "button";
+    b.title = "Marcar a " + nombre(id) + " de drive";
+    b.onclick = () => { obj[id] = "drive"; ids.forEach(x => { if (x !== id) obj[x] = "reves"; }); onChange(); };
+    fila.appendChild(b);
+  });
+  return fila;
+}
+
 /* ---------- motor de estadísticas ---------- */
 function calcular(datos) {
   const st = {};
-  datos.jugadores.forEach(j => { st[j.id] = { id: j.id, pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setGanD: 0, setPerD: 0, partGan: 0, detalle: 0, bloque: 0 }; });
+  datos.jugadores.forEach(j => { st[j.id] = { id: j.id, pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setGanD: 0, setPerD: 0, partGan: 0, detalle: 0, bloque: 0, lados: { drive: ladoNuevo(), reves: ladoNuevo(), sin: ladoNuevo() } }; });
   const enBloque = new Set();
   (datos.bloques || []).forEach(b => (b.jornadas || []).forEach(id => enBloque.add(id)));
 
@@ -43,6 +80,9 @@ function calcular(datos) {
             const s = st[id]; if (!s) return;
             s.pf += pf; s.pc += pc; s.partidos += 1; s.sets += p.sets.length;
             s.setsGan += gano; s.setGanD += gano; s.setPerD += perdio; s.partGan += gano > perdio ? 1 : 0; s.detalle += 1;
+            const sl = s.lados[ladoDe(p, id)];
+            sl.pf += pf; sl.pc += pc; sl.partidos += 1; sl.sets += p.sets.length;
+            sl.setsGan += gano; sl.setPerD += perdio; sl.partGan += gano > perdio ? 1 : 0;
             puntos[id] = (puntos[id] || 0) + pf;
           });
         });
@@ -64,6 +104,7 @@ function calcular(datos) {
     s.balance = s.pf - s.pc;
     s.promPartido = s.partidos ? s.pf / s.partidos : 0;
     s.promSet = s.sets ? s.pf / s.sets : 0;
+    Object.values(s.lados).forEach(cerrarLado);
   });
   return { porJugador: st, porJornada, enBloque };
 }
@@ -221,10 +262,10 @@ function vistaJornada(id) {
       const ganaA = setsA > setsB;
       const block = el("div", "partido");
       block.appendChild(el("div", "prow", `
-        <div class="names ${ganaA ? "" : "lose"}">${esc(nombrePareja(p.a))}${ganaA ? '<span class="win">GANA</span>' : ""}</div>
+        <div class="names ${ganaA ? "" : "lose"}">${nombresConLado(p.a, p.lados)}${ganaA ? '<span class="win">GANA</span>' : ""}</div>
         <div class="sets">${p.sets.map(s => `<span class="set ${s[0] > s[1] ? "w" : ""}">${s[0]}</span>`).join("")}</div>`));
       block.appendChild(el("div", "prow", `
-        <div class="names ${ganaA ? "lose" : ""}">${esc(nombrePareja(p.b))}${ganaA ? "" : '<span class="win">GANA</span>'}</div>
+        <div class="names ${ganaA ? "lose" : ""}">${nombresConLado(p.b, p.lados)}${ganaA ? "" : '<span class="win">GANA</span>'}</div>
         <div class="sets">${p.sets.map(s => `<span class="set ${s[1] > s[0] ? "w" : ""}">${s[1]}</span>`).join("")}</div>`));
       pc.appendChild(block);
     });
@@ -250,6 +291,11 @@ function vistaJornada(id) {
   if (j.nota) app.appendChild(el("div", "note", esc(j.nota)));
 
   const acc = el("div", "acciones");
+  if (j.partidos && j.partidos.length) {
+    const bEdit = el("button", "btn", "Editar los partidos");
+    bEdit.onclick = () => { location.hash = "#/editar/" + j.id; };
+    acc.appendChild(bEdit);
+  }
   const bDel = el("button", "btn alt peligro", "Borrar esta jornada");
   bDel.onclick = async () => {
     if (!confirm("¿Borrar la jornada " + tituloJornada(j) + "? No se puede deshacer.")) return;
@@ -375,6 +421,49 @@ function vistaJugador(id) {
   g.appendChild(el("div", "stat", `<b>${s.partidos}</b><span>Partidos</span>`));
   app.appendChild(g);
 
+  // drive y revés
+  const L = s.lados || { drive: ladoNuevo(), reves: ladoNuevo(), sin: ladoNuevo() };
+  const dd = cerrarLado(L.drive), rr = cerrarLado(L.reves);
+  const conLado = dd.partidos + rr.partidos;
+  app.appendChild(el("div", "sec", "Drive y revés"));
+  if (!conLado) {
+    const cardL = el("div", "card");
+    cardL.innerHTML = `<p class="muted small" style="margin:0 0 4px">Todavía no hay partidos con el lado anotado. El lado se marca partido por partido al editar una jornada.</p>`;
+    const b = el("button", "btn alt", "Anotar el lado de los partidos");
+    b.onclick = () => {
+      const ult = jornadasOrden(S.datos.jornadas).filter(x => x.partidos && x.partidos.length).slice(-1)[0];
+      location.hash = ult ? "#/editar/" + ult.id : "#/jornadas";
+    };
+    cardL.appendChild(b);
+    app.appendChild(cardL);
+  } else {
+    const wrap = el("div", "lados");
+    [["Drive", dd], ["Revés", rr]].forEach(([txt, d]) => {
+      const c = el("div", "lado-c");
+      c.innerHTML = `<b class="lado-t">${txt}</b>
+        <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>partidos ganados</em></div>
+        <div class="lado-row"><span>Partidos</span><b>${d.partGan}-${d.partidos - d.partGan}</b></div>
+        <div class="lado-row"><span>Juegos</span><b>${d.pf}-${d.pc}</b></div>
+        <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
+        <div class="lado-row"><span>Juegos por partido</span><b>${n2(d.promPartido)}</b></div>`;
+      wrap.appendChild(c);
+    });
+    app.appendChild(wrap);
+    let txt = "";
+    if (dd.partidos && rr.partidos) {
+      if (Math.round(dd.pctPartidos * 100) === Math.round(rr.pctPartidos * 100)) txt = `Gana el mismo porcentaje de partidos de drive y de revés (${dd.partGan}-${dd.partidos - dd.partGan} y ${rr.partGan}-${rr.partidos - rr.partGan}).`;
+      else {
+        const mejor = dd.pctPartidos > rr.pctPartidos ? "drive" : "revés";
+        const a = mejor === "drive" ? dd : rr, b = mejor === "drive" ? rr : dd;
+        txt = `Le va mejor de ${mejor}: gana ${Math.round(a.pctPartidos * 100)}% de sus partidos de ${mejor} contra ${Math.round(b.pctPartidos * 100)}% del otro lado.`;
+      }
+    } else if (dd.partidos) txt = "Solo hay partidos anotados de drive; faltan los de revés.";
+    else txt = "Solo hay partidos anotados de revés; faltan los de drive.";
+    const sinLado = L.sin.partidos;
+    app.appendChild(el("p", "muted small", txt + (sinLado ? ` Quedan ${sinLado} partido${sinLado === 1 ? "" : "s"} sin lado anotado, que no entran en esta comparación.` : "")));
+    app.appendChild(el("p", "muted small", "Cuenta solo los partidos con detalle y con el lado marcado. Los totales del papel y los partidos sin lado no entran."));
+  }
+
   app.appendChild(el("div", "sec", "Insignias"));
   app.appendChild(vistaInsignias(id));
 
@@ -413,7 +502,7 @@ function vistaJugador(id) {
     const pc = p.sets.reduce((a, x) => a + x[1 - i], 0);
     const setsG = p.sets.filter(x => x[i] > x[1 - i]).length;
     const setsVista = p.sets.map(x => i === 0 ? [x[0], x[1]] : [x[1], x[0]]);
-    partidos.push({ jn, compa, rival, pf, pc, gano: setsG * 2 > p.sets.length, sets: setsVista, i });
+    partidos.push({ jn, compa, rival, pf, pc, gano: setsG * 2 > p.sets.length, sets: setsVista, i, lado: ladoDe(p, id) });
   }));
   if (partidos.length) {
     app.appendChild(el("div", "sec", "Partidos"));
@@ -426,7 +515,7 @@ function vistaJugador(id) {
           <div class="big" style="font-size:15px">${x.pf}<em>${x.gano ? "ganado" : "perdido"}</em></div>
         </div>
         <div class="muted small" style="margin-top:3px">vs ${esc(nombrePareja(x.rival))}</div>
-        <div class="muted small" style="margin-top:2px">${e.d} ${e.m} · ${x.sets.map(s => s[0] + "-" + s[1]).join("  ")}</div>`));
+        <div class="muted small" style="margin-top:2px">${e.d} ${e.m} · ${x.lado === "drive" ? "drive" : x.lado === "reves" ? "revés" : "sin lado"} · ${x.sets.map(s => s[0] + "-" + s[1]).join("  ")}</div>`));
     });
     app.appendChild(card);
   }
@@ -500,13 +589,24 @@ function editorJornada(pre) {
   const app = $("#app"); app.innerHTML = "";
   const hoy = new Date();
   const iso = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-" + String(hoy.getDate()).padStart(2, "0");
-  const sel = new Set(pre && pre.ids ? pre.ids : ["manu", "jero", "edw", "juancho"]);
-  const draft = pre && pre.partidos ? pre.partidos.map(p => ({ a: p.a.slice(), b: p.b.slice(), sets: [[null, null], [null, null]] })) : [];
+  const editando = !!(pre && pre.id);
+  const ids0 = pre && pre.partidos && pre.partidos.length
+    ? [...new Set(pre.partidos.reduce((acc, p) => acc.concat(p.a, p.b), []))]
+    : (pre && pre.ids ? pre.ids.slice() : ["manu", "jero", "edw", "juancho"]);
+  const sel = new Set(ids0);
+  const draft = pre && pre.partidos ? pre.partidos.map(p => ({
+    a: p.a.slice(), b: p.b.slice(),
+    sets: (p.sets || []).map(x => [x[0], x[1]]),
+    lados: Object.assign({}, p.lados || {})
+  })) : [];
   let actual = { a: [], b: [] };
   let sets = [[null, null], [null, null]];
+  let lados = {};
 
-  app.appendChild(el("div", "sec", "Anotar jornada"));
-  app.appendChild(el("p", "muted small", "1. Elige quiénes jugaron · 2. Arma las parejas · 3. Anota los juegos · 4. Agrega el partido."));
+  app.appendChild(el("div", "sec", editando ? "Editar jornada" : "Anotar jornada"));
+  app.appendChild(el("p", "muted small", editando
+    ? "1. Revisa parejas y juegos · 2. Marca de qué lado jugó cada uno · 3. Guardar."
+    : "1. Elige quiénes jugaron · 2. Arma las parejas · 3. Anota los juegos · 4. Agrega el partido."));
   const card = el("div", "card");
   card.innerHTML = `
     <label for="fecha">Fecha</label>
@@ -533,6 +633,7 @@ function editorJornada(pre) {
       <div class="pair par-a"><h4><span class="dot a"></span>Pareja A <small id="na" class="cnt">0/2</small></h4><div class="who2" id="pa">Sin jugadores</div><div class="games" id="ga"></div></div>
       <div class="pair par-b"><h4><span class="dot b"></span>Pareja B <small id="nb" class="cnt">0/2</small></h4><div class="who2" id="pb">Sin jugadores</div><div class="games" id="gb"></div></div>
     </div>
+    <div class="lados-pick" id="lados-pick"></div>
     <div class="chips" id="pool" style="margin-top:10px"></div>
     <div class="btn-row" style="margin-top:12px">
       <button class="btn alt" id="mas-set">+ Set</button>
@@ -546,9 +647,9 @@ function editorJornada(pre) {
 
   const cardS = el("div", "card");
   cardS.innerHTML = `<div id="estado" class="estado" hidden></div>
-    <button class="btn" id="guardar">Guardar jornada</button>
+    <button class="btn" id="guardar">${editando ? "Guardar cambios" : "Guardar jornada"}</button>
     <p class="muted small" id="hint-guardar" style="margin:8px 0 0;text-align:center">Agrega al menos un partido para poder guardar.</p>
-    <button class="btn alt" id="salir">Salir de Anotar</button>`;
+    <button class="btn alt" id="salir">${editando ? "Volver a la jornada" : "Salir de Anotar"}</button>`;
   app.appendChild(cardS);
 
   function pintarChips() {
@@ -645,6 +746,22 @@ function editorJornada(pre) {
       };
       pool.appendChild(b);
     });
+    const enJuego = new Set(actual.a.concat(actual.b));
+    Object.keys(lados).forEach(k => { if (!enJuego.has(k)) delete lados[k]; });
+    pintarLados();
+  }
+
+  function pintarLados() {
+    const box = $("#lados-pick"); if (!box) return;
+    box.innerHTML = `<small class="seg-lbl">Quién juega de drive en cada pareja</small>`;
+    [["a", "Pareja A"], ["b", "Pareja B"]].forEach(([k, txt]) => {
+      const fila = el("div", "lp-row");
+      fila.appendChild(el("span", "lp-k", txt));
+      const arr = actual[k];
+      if (arr.length) fila.appendChild(segLado(arr, lados, pintarLados));
+      else fila.appendChild(el("span", "muted small", "sin jugadores"));
+      box.appendChild(fila);
+    });
   }
 
   function pintarDraft() {
@@ -656,12 +773,20 @@ function editorJornada(pre) {
       const ganaA = setsA * 2 > p.sets.length;
       const conJuegos = p.sets.some(s => s[0] != null || s[1] != null);
       const vSet = (v) => (v == null ? "–" : v);
+      if (!p.lados) p.lados = {};
       const row = el("div", "partido", `
-        <div class="prow"><div class="names ${ganaA ? "" : "lose"}">${esc(nombrePareja(p.a))}</div>
+        <div class="prow"><div class="names ${ganaA ? "" : "lose"}">${nombresConLado(p.a, p.lados)}</div>
           <div class="sets">${conJuegos ? p.sets.map(s => `<span class="set ${s[0] > s[1] ? "w" : ""}">${vSet(s[0])}</span>`).join("") : '<span class="muted small">sin juegos</span>'}</div></div>
-        <div class="prow" style="margin-top:4px"><div class="names ${ganaA ? "lose" : ""}">${esc(nombrePareja(p.b))}</div>
+        <div class="prow" style="margin-top:4px"><div class="names ${ganaA ? "lose" : ""}">${nombresConLado(p.b, p.lados)}</div>
           <div class="sets">${conJuegos ? p.sets.map(s => `<span class="set ${s[1] > s[0] ? "w" : ""}">${vSet(s[1])}</span>`).join("") : ""}</div></div>
+        <div class="lados-pick">
+          <div class="lp-row"><span class="lp-k">Pareja A</span></div>
+          <div class="lp-row"><span class="lp-k">Pareja B</span></div>
+        </div>
         <button class="btn alt" style="margin-top:8px;padding:8px;font-size:12px">Quitar</button>`);
+      const lp = row.querySelectorAll(".lp-row");
+      lp[0].appendChild(segLado(p.a, p.lados, pintarDraft));
+      lp[1].appendChild(segLado(p.b, p.lados, pintarDraft));
       row.querySelector("button").onclick = () => { draft.splice(i, 1); pintarDraft(); $("#num-p").textContent = "Partido " + (draft.length + 1); };
       c.appendChild(row);
     });
@@ -680,8 +805,11 @@ function editorJornada(pre) {
     if (actual.a.length !== 2 || actual.b.length !== 2) return toast("Faltan jugadores en alguna pareja");
     const usados = sets.filter(s => s[0] != null && s[1] != null);
     if (usados.length < 2) return toast("Faltan los juegos de al menos dos sets");
-    draft.push({ a: actual.a.slice(), b: actual.b.slice(), sets: usados.map(s => [s[0], s[1]]) });
+    const ladoP = {};
+    actual.a.concat(actual.b).forEach(id => { if (ladoValido(lados[id])) ladoP[id] = lados[id]; });
+    draft.push({ a: actual.a.slice(), b: actual.b.slice(), sets: usados.map(s => [s[0], s[1]]), lados: ladoP });
     sets = [[null, null], [null, null]];
+    lados = {};
     pintarDraft(); pintarParejas();
     $("#num-p").textContent = "Partido " + (draft.length + 1);
     toast("Partido agregado");
@@ -689,6 +817,7 @@ function editorJornada(pre) {
   $("#guardar").onclick = async () => {
     if (!draft.length) return toast("Agrega al menos un partido");
     const jornada = { fecha: $("#fecha").value || null, partidos: draft.slice() };
+    if (pre && pre.id) jornada.id = pre.id;
     const yaHabia = !!jornada.fecha && (S.datos.jornadas || []).some(j => j.fecha === jornada.fecha);
     const est = $("#estado");
     if (est) { est.className = "estado"; est.textContent = "Guardando…"; }
@@ -711,7 +840,7 @@ function editorJornada(pre) {
           S.nuevas = insigniasLogradas().filter(x => !yaEstaban.has(clave(x)))
             .map(x => ({ nombre: x.nombre, jugador: nombre(x.id) }));
           draft.length = 0;
-          const jid = r.id || ((r.datos.jornadas || []).slice(-1)[0] || {}).id;
+          const jid = r.id || (pre && pre.id) || ((r.datos.jornadas || []).slice(-1)[0] || {}).id;
           setTimeout(() => { location.hash = jid ? "#/jornada/" + jid : "#/jornadas"; }, 900);
           return;
         }
@@ -723,9 +852,10 @@ function editorJornada(pre) {
       toast(msg);
     }
   };
-  $("#salir").onclick = () => { location.hash = "#/ranking"; };
+  $("#salir").onclick = () => { location.hash = (pre && pre.id) ? "#/jornada/" + pre.id : "#/ranking"; };
 
   pintarChips(); pintarDraft(); pintarParejas();
+  $("#num-p").textContent = "Partido " + (draft.length + 1);
 }
 
 
@@ -814,7 +944,7 @@ function animar(root) {
     const suf = em ? em.outerHTML : "";
     const t0 = performance.now(), dur = 520;
     const paso = (t) => {
-      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
       const v = val * e;
       n.innerHTML = signo + (conDec ? n2(v) : String(Math.round(v))) + suf;
       if (k < 1) requestAnimationFrame(paso);
@@ -830,7 +960,7 @@ function animar(root) {
     if (isNaN(val)) return;
     const t0 = performance.now(), dur = 480;
     const paso = (t) => {
-      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
       const v = val * e;
       n.textContent = pre + (dec ? v.toFixed(dec) : String(Math.round(v)));
       if (k < 1) requestAnimationFrame(paso);
@@ -1485,6 +1615,7 @@ function ruta() {
   else if (v === "jugador") vistaJugador(id);
   else if (v === "cruces") vistaCruces();
   else if (v === "anotar") editorJornada();
+  else if (v === "editar") { const jj = S.datos.jornadas.find(x => x.id === id); if (jj) editorJornada(jj); else vistaJornadas(); }
   else if (v === "mi-perfil") vistaMiPerfil(id);
   else vistaRanking();
   animar($("#app"));

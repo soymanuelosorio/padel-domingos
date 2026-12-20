@@ -245,3 +245,21 @@ input:focus,select:focus{outline:2px solid var(--lime);outline-offset:1px;border
 .sug-par{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:8px 10px;border-radius:10px;background:var(--bg);margin-top:6px}
 .sug-par b{font-size:15px}
 .rk .pbig em{display:block;font-style:normal;font-size:10px;font-weight:600;color:var(--ink2);letter-spacing:.02em;margin-top:3px}
+
+/* lado de juego: drive / revés */
+.lado{display:inline-block;font-style:normal;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 5px;border-radius:5px;margin-left:4px;vertical-align:1px}
+.lado.d{background:#e7f0ea;color:#0f3d2e}
+.lado.r{background:#fbf1df;color:#8a5a12}
+.lados-pick{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.seg-lbl{display:block;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.lp-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+.lp-k{font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2);flex:0 0 58px}
+.lp-row .chips{margin:0;flex:1;gap:5px}
+.chip.mini{padding:6px 10px;font-size:12px}
+.lados{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lado-c{background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:12px}
+.lado-t{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.lado-big{font-size:22px;font-weight:800;letter-spacing:-.03em;margin:3px 0 8px;line-height:1.05}
+.lado-big em{display:block;font-style:normal;font-size:9.5px;font-weight:600;color:var(--ink2);letter-spacing:.02em;margin-top:3px}
+.lado-row{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--ink2);padding:2.5px 0}
+.lado-row b{color:var(--ink);font-variant-numeric:tabular-nums}
