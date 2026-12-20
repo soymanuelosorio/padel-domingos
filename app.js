@@ -224,8 +224,7 @@ function sugerenciaDupla() {
   if (!combos.length) return null;
   combos.sort((a, b) => a.veces - b.veces || String(a.ultima || "").localeCompare(String(b.ultima || "")));
   const c = combos[0];
-  const ord = jornadasOrden(S.datos.jornadas);
-  const desde = c.ultimaJ >= 0 ? ord.length - 1 - c.ultimaJ : 0;
+  const desde = c.ultima ? S.datos.jornadas.filter(j => j.fecha && j.fecha > c.ultima).length : 0;
   let porque;
   if (!c.veces) porque = "Nunca han jugado juntos en los partidos anotados.";
   else if (c.veces === 1) porque = "Solo han jugado juntos una vez" + (c.ultima ? ", el " + fechaLarga(c.ultima) : "") + ".";
@@ -241,6 +240,7 @@ function vistaInicio() {
   const durTot = S.datos.jornadas.reduce((a, j) => a + (j.partidos || []).reduce((x, p) => x + (p.dur || 0), 0), 0);
   const activos = S.datos.jugadores.filter(j => ((S.stats.porJugador[j.id] || {}).partidos || 0) > 0).length;
 
+  app.appendChild(el("p", "muted small inicio-intro", "Lo que dejó el grupo y con quién arrancar el próximo domingo."));
   app.appendChild(el("div", "sec", "El grupo en números"));
   const g = el("div", "grid");
   g.appendChild(el("div", "stat", `<b>${nJ}</b><span>Jornadas</span>`));
