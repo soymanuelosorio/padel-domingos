@@ -276,7 +276,7 @@ function vistaInicio() {
     app.appendChild(el("div", "sec", "Drive y revés del grupo"));
     const c = el("div", "card");
     [["Drive", pdG], ["Revés", prG]].forEach(([txt, d]) => {
-      c.innerHTML += `<div class="lado-row"><span>${txt}</span><b>${d.partidos ? Math.round(d.pctPartidos * 100) + "% · " + d.partGan + " de " + d.partidos : "sin datos"}</b></div>`;
+      c.innerHTML += `<div class="lado-row"><span>${txt}</span><b>${d.partidos ? "ganó " + d.partGan + " de " + d.partidos + " partidos" : "no se jugó"}</b></div>`;
     });
     app.appendChild(c);
   }
@@ -532,18 +532,19 @@ function bloqueLados(app) {
   [["Drive", pd], ["Revés", pr]].forEach(([txt, d]) => {
     const c = el("div", "lado-c");
     if (!d.partidos) {
-      c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">Sin partidos con este lado anotado.</p>`;
+      c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">De ${txt.toLowerCase()} no se jugó ningún partido con el lado anotado.</p>`;
       wrap.appendChild(c); return;
     }
     c.innerHTML = `<b class="lado-t">${txt}</b>
-      <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>ganados de ${d.partidos}</em></div>
-      <div class="lado-row"><span>Partidos jugados</span><b>${d.partidos}</b></div>
-      <div class="lado-row"><span>Ganados</span><b>${d.partGan}</b></div>
-      <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
-      <div class="lado-row"><span>Duración media</span><b>${d.conDur ? minTxt(d.durMedia) : "sin datos"}</b></div>`;
+      <div class="lado-big">${d.partGan} de ${d.partidos}<em>partidos ganados</em></div>
+      <div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>
+      <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
+      <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
+      <div class="lado-row"><span>Duración media</span><b>${d.conDur ? minTxt(d.durMedia) : "sin duración anotada"}</b></div>`;
     wrap.appendChild(c);
   });
   app.appendChild(wrap);
+  app.appendChild(el("p", "muted small", resumenLados(pd, pr)));
   const sin = (PL.sin || ladoNuevo()).partidos;
   app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo lo que tiene el lado anotado${sin ? `; quedan ${sin} apariciones sin lado` : ""}.`));
 }
@@ -730,30 +731,49 @@ function vistaJugadores() {
     [["Drive", pdG], ["Revés", prG]].forEach(([txt, d]) => {
       const c = el("div", "lado-c");
       if (!d.partidos) {
-        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">Sin partidos con este lado anotado.</p>`;
+        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">De ${txt.toLowerCase()} no se jugó ningún partido con el lado anotado.</p>`;
         wrapG.appendChild(c); return;
       }
       c.innerHTML = `<b class="lado-t">${txt}</b>
-        <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>ganados de ${d.partidos}</em></div>
-        <div class="lado-row"><span>Partidos jugados</span><b>${d.partidos}</b></div>
-        <div class="lado-row"><span>Ganados</span><b>${d.partGan}</b></div>
-        <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
-        ${d.conDur ? `<div class="lado-row"><span>Duración media</span><b>${minTxt(d.durMedia)}</b></div>` : `<div class="lado-row"><span>Duración media</span><b>sin datos</b></div>`}`;
+        <div class="lado-big">${d.partGan} de ${d.partidos}<em>partidos ganados</em></div>
+        <div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>
+        <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
+        <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
+        ${d.conDur ? `<div class="lado-row"><span>Duración media</span><b>${minTxt(d.durMedia)}</b></div>` : `<div class="lado-row"><span>Duración media</span><b>sin duración anotada</b></div>`}`;
       wrapG.appendChild(c);
     });
     app.appendChild(wrapG);
+    app.appendChild(el("p", "muted small", resumenLados(pdG, prG)));
     const sinG = (PL.sin || ladoNuevo()).partidos;
     app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo los partidos con el lado anotado${sinG ? `; quedan ${sinG} sin lado` : ""}.`));
   }
 
 }
 
+const MIN_LADO = 3;
+function ladoFrase(t, d) {
+  if (!d.partidos) return "De " + t + " no ha jugado ningún partido anotado";
+  return "De " + t + " jugó " + d.partidos + (d.partidos === 1 ? " partido" : " partidos") + " y ganó " + d.partGan;
+}
+function ladoPctTxt(d) {
+  if (!d.partidos) return "sin partidos";
+  if (d.partidos < MIN_LADO) return "faltan partidos para un porcentaje";
+  return Math.round(d.pctPartidos * 100) + "% de victorias";
+}
+function resumenLados(dd, rr) {
+  if (!dd.partidos && !rr.partidos) return "";
+  if (!rr.partidos) return "Solo hay partidos anotados de drive; de revés todavía ninguno.";
+  if (!dd.partidos) return "Solo hay partidos anotados de revés; de drive todavía ninguno.";
+  if (dd.partidos > rr.partidos) return "Juega más de drive (" + dd.partidos + " partidos) que de revés (" + rr.partidos + ").";
+  if (rr.partidos > dd.partidos) return "Juega más de revés (" + rr.partidos + " partidos) que de drive (" + dd.partidos + ").";
+  return "Ha jugado los dos lados por igual: " + dd.partidos + " partidos de drive y " + rr.partidos + " de revés.";
+}
 function lineaLados(s) {
   const L = s && s.lados;
   if (!L) return "";
   const dd = cerrarLado(L.drive), rr = cerrarLado(L.reves);
   if (!dd.partidos && !rr.partidos) return "";
-  const uno = (t, d) => d.partidos ? `${t} ${d.partGan}/${d.partidos} (${Math.round(d.pctPartidos * 100)}%)` : `${t} sin datos`;
+  const uno = (t, d) => d.partidos ? `${t}: jugó ${d.partidos} y ganó ${d.partGan}` : `${t}: no ha jugado`;
   return `<span class="lados-mini">${uno("Drive", dd)} · ${uno("Revés", rr)}</span>`;
 }
 
@@ -838,14 +858,12 @@ function radarSVG(vals, tenue) {
   return `<svg class="radar" viewBox="0 0 236 224" role="img" aria-label="Gráfico de atributos">${red}</svg>`;
 }
 function textoVersat(a) {
-  const solo = a.dd.partidos ? a.dd : (a.rr.partidos ? a.rr : null);
-  const cual = a.dd.partidos ? "drive" : "revés";
   if (a.dd.partidos && a.rr.partidos) {
-    return "tu lado más flojo gana el " + Math.round(Math.min(a.dd.pctPartidos, a.rr.pctPartidos) * 100) +
-      "% · drive " + a.dd.partGan + "/" + a.dd.partidos + " · revés " + a.rr.partGan + "/" + a.rr.partidos;
+    return "de drive jugó " + a.dd.partidos + " y ganó " + a.dd.partGan + "; de revés jugó " + a.rr.partidos + " y ganó " + a.rr.partGan;
   }
-  if (solo) return "solo hay " + cual + " (" + solo.partGan + "/" + solo.partidos + "), falta el otro lado";
-  return "sin lados anotados";
+  if (a.dd.partidos) return "solo hay partidos de drive: jugó " + a.dd.partidos + " y ganó " + a.dd.partGan;
+  if (a.rr.partidos) return "solo hay partidos de revés: jugó " + a.rr.partidos + " y ganó " + a.rr.partGan;
+  return "no hay partidos con el lado anotado";
 }
 function mejorPareja(id) {
   const filas = statsParejas().filter(r => r.ids.indexOf(id) >= 0);
@@ -963,30 +981,21 @@ function vistaJugador(id) {
     [["Drive", dd], ["Revés", rr]].forEach(([txt, d]) => {
       const c = el("div", "lado-c");
       if (!d.partidos) {
-        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">Sin partidos anotados de este lado.</p>`;
+        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">De ${txt.toLowerCase()} no ha jugado ningún partido con el lado anotado.</p>`;
         wrap.appendChild(c);
         return;
       }
       c.innerHTML = `<b class="lado-t">${txt}</b>
-        <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>ganados de ${d.partidos} partidos</em></div>
-        <div class="lado-row"><span>Partidos</span><b>${d.partGan}-${d.partidos - d.partGan}</b></div>
-        <div class="lado-row"><span>Juegos</span><b>${d.pf}-${d.pc}</b></div>
-        <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
+        <div class="lado-big">${d.partGan} de ${d.partidos}<em>partidos ganados</em></div>
+        <div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>
+        <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
+        <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
         <div class="lado-row"><span>Juegos por partido</span><b>${n2(d.promPartido)}</b></div>
         ${d.conDur ? `<div class="lado-row"><span>Duración media</span><b>${minTxt(d.durMedia)}</b></div>` : ""}`;
       wrap.appendChild(c);
     });
     app.appendChild(wrap);
-    let txt = "";
-    if (dd.partidos && rr.partidos) {
-      if (Math.round(dd.pctPartidos * 100) === Math.round(rr.pctPartidos * 100)) txt = `Gana el mismo porcentaje de partidos de drive y de revés (${dd.partGan}-${dd.partidos - dd.partGan} y ${rr.partGan}-${rr.partidos - rr.partGan}).`;
-      else {
-        const mejor = dd.pctPartidos > rr.pctPartidos ? "drive" : "revés";
-        const a = mejor === "drive" ? dd : rr, b = mejor === "drive" ? rr : dd;
-        txt = `Le va mejor de ${mejor}: gana ${Math.round(a.pctPartidos * 100)}% de sus partidos de ${mejor} contra ${Math.round(b.pctPartidos * 100)}% del otro lado.`;
-      }
-    } else if (dd.partidos) txt = "Solo hay partidos anotados de drive; faltan los de revés.";
-    else txt = "Solo hay partidos anotados de revés; faltan los de drive.";
+    const txt = resumenLados(dd, rr);
     const sinLado = L.sin.partidos;
     app.appendChild(el("p", "muted small", txt + (sinLado ? ` Quedan ${sinLado} partido${sinLado === 1 ? "" : "s"} sin lado anotado, que no entran en esta comparación.` : "")));
     app.appendChild(el("p", "muted small", "Cuenta solo los partidos con detalle y con el lado marcado. Los totales del papel y los partidos sin lado no entran."));
