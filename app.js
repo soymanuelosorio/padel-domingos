@@ -633,10 +633,10 @@ function attrsJugador(id) {
   const sets = (s.setGanD || 0) + (s.setPerD || 0);
   const L = s.lados || {};
   const dd = cerrarLado(L.drive || ladoNuevo()), rr = cerrarLado(L.reves || ladoNuevo());
-  let versat = 0;
-  if (dd.partidos && rr.partidos) versat = ((dd.pctPartidos + rr.pctPartidos) / 2) * (1 - Math.abs(dd.pctPartidos - rr.pctPartidos));
-  else if (dd.partidos) versat = dd.pctPartidos * 0.6;
-  else if (rr.partidos) versat = rr.pctPartidos * 0.6;
+  let versat = 0, versatDato = false;
+  if (dd.partidos && rr.partidos) { versat = Math.min(dd.pctPartidos, rr.pctPartidos); versatDato = true; }
+  else if (dd.partidos) { versat = dd.pctPartidos * 0.6; versatDato = true; }
+  else if (rr.partidos) { versat = rr.pctPartidos * 0.6; versatDato = true; }
   return {
     partidos,
     victorias: partidos ? s.partGan / partidos : 0,
@@ -644,7 +644,11 @@ function attrsJugador(id) {
     dif: s.partidos ? (s.pf - s.pc) / s.partidos : 0,
     regularidad: sets ? s.setGanD / sets : 0,
     resistencia: s.conDur ? s.minutos / s.conDur : 0,
-    versat, dd, rr
+    versat, dd, rr,
+    hay: {
+      victorias: !!partidos, juegos: !!s.partidos, dif: !!s.partidos,
+      regularidad: !!sets, resistencia: !!s.conDur, versat: versatDato
+    }
   };
 }
 function escalaGrupo() {
@@ -652,8 +656,8 @@ function escalaGrupo() {
   ATTRS.forEach(([k]) => { acc[k] = []; });
   S.datos.jugadores.forEach(j => {
     const a = attrsJugador(j.id);
-    if (!a || !a.partidos) return;
-    ATTRS.forEach(([k]) => acc[k].push(a[k]));
+    if (!a) return;
+    ATTRS.forEach(([k]) => { if (a.hay[k]) acc[k].push(a[k]); });
   });
   const out = {};
   ATTRS.forEach(([k]) => {
@@ -707,7 +711,7 @@ function tarjetaFifa(id) {
     ["Diferencia", (a.dif >= 0 ? "+" : "") + n2(a.dif) + " por partido"],
     ["Regularidad", Math.round(a.regularidad * 100) + "% de sets ganados"],
     ["Resistencia", a.resistencia ? Math.round(a.resistencia) + " min de media" : "sin duración anotada"],
-    ["Versatilidad", (a.dd.partidos && a.rr.partidos) ? Math.round(a.dd.pctPartidos * 100) + "% de drive y " + Math.round(a.rr.pctPartidos * 100) + "% de revés" : "falta un lado para comparar"]
+    ["Versatilidad", (a.dd.partidos && a.rr.partidos) ? "tu lado más flojo gana el " + Math.round(Math.min(a.dd.pctPartidos, a.rr.pctPartidos) * 100) + "% · drive " + a.dd.partGan + "/" + a.dd.partidos + " · revés " + a.rr.partGan + "/" + a.rr.partidos : (a.dd.partidos || a.rr.partidos) ? "solo hay " + (a.dd.partidos ? "drive" : "revés") + " (" + ((a.dd.partidos || a.rr.partidos).partGan) + "/" + ((a.dd.partidos || a.rr.partidos).partidos) + "), falta el otro lado" : "sin lados anotados"]
   ];
   card.innerHTML = `<div class="fifa-top">
       <div>${avatarHTML(j.id, "av av-lg")}</div>
@@ -715,9 +719,9 @@ function tarjetaFifa(id) {
         <span>${s.partidos} partidos · ${s.pf} juegos a favor</span></div>
     </div>
     <div class="fifa-radar">${radarSVG(vals, tenue)}
-      <div class="fifa-ejes">${ATTRS.map(([k, txt], i) => `<span>${txt}<b>${Math.round(vals[i] * 100)}</b></span>`).join("")}</div>
+      <div class="fifa-ejes">${ATTRS.map(([k, txt], i) => `<span>${txt}<b>${a.hay[k] ? Math.round(vals[i] * 100) : "—"}</b></span>`).join("")}</div>
     </div>
-    <p class="muted small fifa-nota">Cada eje va de 0 a 100 comparado con el grupo: 100 es el mejor del grupo en ese atributo, 0 el peor. No hay máximos inventados.</p>
+    <p class="muted small fifa-nota">Cada eje va de 0 a 100 comparado con el grupo: 100 es el mejor del grupo en ese atributo, 0 el peor. No hay máximos inventados. Un eje sin datos se dibuja al centro y se marca con un guion.</p>
     <p class="muted small fifa-nota"><b>${a.partidos}</b> ${a.partidos === 1 ? "partido entra" : "partidos entran"} en el cálculo${tenue ? " · con menos de cinco el dibujo es una referencia, no una conclusión" : ""}.</p>
     <div class="fifa-lista">${filas.map(([t, v]) => `<div class="lado-row"><span>${t}</span><b>${esc(v)}</b></div>`).join("")}</div>`;
   return card;
