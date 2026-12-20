@@ -220,7 +220,8 @@ function cuerpoRanking(app) {
         <span>${s.pf} a favor · ${s.pc} contra · <b class="${bal}">${s.balance > 0 ? "+" : ""}${s.balance}</b></span>
         ${dif ? `<span class="dif">${dif}</span>` : ""}
       </div>
-      <div class="big">${n2(s.promPartido)}</div>`));
+      <div class="big">${n2(s.promPartido)}</div>
+      <div class="go"><em>Ver ficha</em><span>›</span></div>`));
     card.lastChild.href = "#/jugador/" + j.id;
   });
   app.appendChild(card);
@@ -239,7 +240,8 @@ function cuerpoRanking(app) {
         <div class="pos">${i + 1}</div>
         <div class="who"><div class="nom-row">${avatarHTML(j.id)}<b>${esc(j.nombre)}</b></div><span class="tag">INVITADO</span>
           <span>${s.pf} a favor · ${s.pc} contra · ${s.partidos} partidos</span></div>
-        <div class="big">${n2(s.promPartido)}</div>`));
+        <div class="big">${n2(s.promPartido)}</div>
+        <div class="go"><em>Ver ficha</em><span>›</span></div>`));
       c2.lastChild.href = "#/jugador/" + j.id;
     });
     di.appendChild(c2);
@@ -526,6 +528,21 @@ function cuerpoResumen(app) {
 function vistaJugadores() {
   marcarTab("jugadores");
   const app = $("#app"); app.innerHTML = "";
+  app.appendChild(el("div", "sec", "Jugadores"));
+  const cj2 = el("div", "card pad0");
+  S.datos.jugadores.filter(j => (S.stats.porJugador[j.id] || {}).partidos).forEach(j => {
+    const s = S.stats.porJugador[j.id] || {};
+    const row = el("a", "rk", `
+      <div class="who"><b>${esc(j.nombre)}</b>${j.tipo !== "fijo" ? '<span class="tag">INVITADO</span>' : ""}
+        <span>${s.partidos || 0} partidos · ${s.pf || 0} juegos a favor</span>
+        ${lineaLados(s)}</div>
+      <div class="big">${n2(s.promPartido || 0)}<em>juegos/partido</em></div>
+      <div class="go"><em>Ver ficha</em><span>›</span></div>`);
+    row.href = "#/jugador/" + j.id;
+    cj2.appendChild(row);
+  });
+  app.appendChild(cj2);
+
   const card = el("div", "card pad0");
   const parejas = statsParejas();
   if (parejas.length) {
@@ -602,18 +619,6 @@ function vistaJugadores() {
     app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo los partidos con el lado anotado${sinG ? `; quedan ${sinG} sin lado` : ""}.`));
   }
 
-  app.appendChild(el("div", "sec", "Jugadores"));
-  S.datos.jugadores.filter(j => (S.stats.porJugador[j.id] || {}).partidos).forEach(j => {
-    const s = S.stats.porJugador[j.id] || {};
-    const row = el("a", "rk", `
-      <div class="who"><b>${esc(j.nombre)}</b>${j.tipo !== "fijo" ? '<span class="tag">INVITADO</span>' : ""}
-        <span>${s.partidos || 0} partidos · ${s.pf || 0} juegos a favor</span>
-        ${lineaLados(s)}</div>
-      <div class="big">${n2(s.promPartido || 0)}<em>juegos/partido</em></div>`);
-    row.href = "#/jugador/" + j.id;
-    card.appendChild(row);
-  });
-  app.appendChild(card);
 }
 
 function lineaLados(s) {
@@ -760,6 +765,9 @@ function vistaJugador(id) {
   const j = jugador(id), s = S.stats.porJugador[id];
   if (!s) { app.appendChild(el("div", "empty", "Sin datos de ese jugador.")); return; }
 
+  const volver = el("a", "volver", "‹ Jugadores");
+  volver.href = "#/jugadores";
+  app.appendChild(volver);
   app.appendChild(el("div", "sec", esc(j.nombre) + (j.tipo !== "fijo" ? ' <span class="tag">INVITADO</span>' : "")));
   const ficha = el("div", "card ficha");
   const datosFicha = [];
