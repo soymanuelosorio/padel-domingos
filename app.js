@@ -532,21 +532,21 @@ function bloqueLados(app) {
   [["Drive", pd], ["Revés", pr]].forEach(([txt, d]) => {
     const c = el("div", "lado-c");
     if (!d.partidos) {
-      c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">De ${txt.toLowerCase()} no se jugó ningún partido con el lado anotado.</p>`;
+      c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">El grupo no jugó ningún partido de ${txt.toLowerCase()} con el lado anotado.</p>`;
       wrap.appendChild(c); return;
     }
     c.innerHTML = `<b class="lado-t">${txt}</b>
-      <div class="lado-frase">Jugó ${d.partidos} y ganó ${d.partGan}</div>
-      <div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>
+      <div class="lado-frase">El grupo jugó ${d.partidos} y ganó ${d.partGan}</div>
+      ${d.partidos >= MIN_LADO ? `<div class="lado-row"><span>Porcentaje</span><b>${ladoPctTxt(d)}</b></div>` : ""}
       <div class="lado-row"><span>Juegos a favor</span><b>${d.pf}</b></div>
       <div class="lado-row"><span>Juegos contra</span><b>${d.pc}</b></div>
       <div class="lado-row"><span>Duración media</span><b>${d.conDur ? minTxt(d.durMedia) : "sin duración anotada"}</b></div>`;
     wrap.appendChild(c);
   });
   app.appendChild(wrap);
-  app.appendChild(el("p", "muted small", resumenLados(pd, pr)));
+  app.appendChild(el("p", "muted small", resumenLadosGrupo(pd, pr)));
   const sin = (PL.sin || ladoNuevo()).partidos;
-  app.appendChild(el("p", "muted small", `Cada partido suma dos veces por lado, una por cada jugador de la pareja. Cuenta solo lo que tiene el lado anotado${sin ? `; quedan ${sin} apariciones sin lado` : ""}.`));
+  app.appendChild(el("p", "muted small", `Cada partido suma dos veces, una por cada jugador de la pareja, así que estos números son apariciones de jugador y no partidos distintos. ${sin ? `Quedan ${sin} apariciones sin lado anotado.` : "Todos los partidos tienen el lado anotado."}`));
 }
 
 function cuerpoResumen(app) {
@@ -582,7 +582,7 @@ function cuerpoResumen(app) {
     app.appendChild(el("p", "muted small", `Cada barra suma los juegos de todos los que jugaron ese día; por eso un partido cuenta en los dos jugadores de cada pareja. Media: ${n2(prom)} por jornada. La última va en verde claro.`));
   }
 
-  app.appendChild(el("div", "sec", "Drive y revés"));
+  app.appendChild(el("div", "sec", "Drive y revés del grupo"));
   bloqueLados(app);
 
   const par = statsParejas().filter(x => x.partidos >= 2).slice(0, 6);
@@ -767,6 +767,14 @@ function resumenLados(dd, rr) {
   if (dd.partidos > rr.partidos) return "Juega más de drive (" + dd.partidos + " partidos) que de revés (" + rr.partidos + ").";
   if (rr.partidos > dd.partidos) return "Juega más de revés (" + rr.partidos + " partidos) que de drive (" + dd.partidos + ").";
   return "Ha jugado los dos lados por igual: " + dd.partidos + " partidos de drive y " + rr.partidos + " de revés.";
+}
+function resumenLadosGrupo(dd, rr) {
+  if (!dd.partidos && !rr.partidos) return "";
+  if (!rr.partidos) return "El grupo solo tiene partidos anotados de drive; de revés todavía ninguno.";
+  if (!dd.partidos) return "El grupo solo tiene partidos anotados de revés; de drive todavía ninguno.";
+  if (dd.partidos > rr.partidos) return "El grupo ha jugado más de drive (" + dd.partidos + ") que de revés (" + rr.partidos + ").";
+  if (rr.partidos > dd.partidos) return "El grupo ha jugado más de revés (" + rr.partidos + ") que de drive (" + dd.partidos + ").";
+  return "El grupo ha jugado los dos lados por igual: " + dd.partidos + " de drive y " + rr.partidos + " de revés.";
 }
 function lineaLados(s) {
   const L = s && s.lados;
