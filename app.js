@@ -31,13 +31,48 @@ function nombresConLado(ids, lados) {
     return esc(nombre(id)) + (l ? ` <i class="lado ${l === "drive" ? "d" : "r"}">${LADO_TXT[l]}</i>` : "");
   }).join(" y ");
 }
-function ladoNuevo() { return { pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setPerD: 0, partGan: 0 }; }
+function ladoNuevo() { return { pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setPerD: 0, partGan: 0, minutos: 0, conDur: 0 }; }
+function durDe(p) {
+  const v = Number(p && p.dur);
+  return isFinite(v) && v > 0 ? Math.round(v) : null;
+}
+function minTxt(m) {
+  const t = Math.round(m);
+  if (t < 60) return t + " min";
+  const h = Math.floor(t / 60), r = t % 60;
+  return h + " h" + (r ? " " + r + " min" : "");
+}
+const TROFEO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4z"/><path d="M7 5H4v1.5A3.5 3.5 0 0 0 7.5 10M17 5h3v1.5A3.5 3.5 0 0 1 16.5 10M12 13v4M9 20h6"/></svg>';
+function tarjetaPartido(p, opts) {
+  opts = opts || {};
+  const setsA = p.sets.filter(x => x[0] > x[1]).length;
+  const ganaA = setsA * 2 > p.sets.length;
+  const d = durDe(p);
+  const meta = [];
+  if (opts.fecha) meta.push(opts.fecha);
+  if (d) meta.push(d + "'");
+  const filas = [
+    { ids: p.a, idx: 0, gana: ganaA },
+    { ids: p.b, idx: 1, gana: !ganaA }
+  ];
+  if (opts.marca) filas.sort((x, y) => (y.ids.indexOf(opts.marca) >= 0 ? 1 : 0) - (x.ids.indexOf(opts.marca) >= 0 ? 1 : 0));
+  const card = el("div", "mcard" + (opts.cls ? " " + opts.cls : ""));
+  card.innerHTML = `<div class="mc-head"><span class="mc-badge">${esc(opts.titulo || "Partido")}</span>
+      <span class="mc-meta">${meta.map(esc).join(" · ")}</span></div>` +
+    filas.map(f => `<div class="mc-row ${f.gana ? "win" : "lose"}">
+      <span class="mc-tro">${f.gana ? TROFEO : ""}</span>
+      <span class="mc-names">${nombresConLado(f.ids, p.lados)}</span>
+      <span class="mc-sets">${p.sets.map(x => `<b class="${x[f.idx] > x[1 - f.idx] ? "w" : ""}">${x[f.idx]}</b>`).join("")}</span>
+    </div>`).join("");
+  return card;
+}
 function cerrarLado(l) {
   l.balance = l.pf - l.pc;
   l.promPartido = l.partidos ? l.pf / l.partidos : 0;
   l.pctPartidos = l.partidos ? l.partGan / l.partidos : 0;
   l.pctJuegos = (l.pf + l.pc) ? l.pf / (l.pf + l.pc) : 0;
   l.pctSets = l.sets ? l.setsGan / l.sets : 0;
+  l.durMedia = l.conDur ? l.minutos / l.conDur : 0;
   return l;
 }
 function segLado(ids, obj, onChange) {
@@ -61,7 +96,7 @@ function segLado(ids, obj, onChange) {
 /* ---------- motor de estadísticas ---------- */
 function calcular(datos) {
   const st = {};
-  datos.jugadores.forEach(j => { st[j.id] = { id: j.id, pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setGanD: 0, setPerD: 0, partGan: 0, detalle: 0, bloque: 0, lados: { drive: ladoNuevo(), reves: ladoNuevo(), sin: ladoNuevo() } }; });
+  datos.jugadores.forEach(j => { st[j.id] = { id: j.id, pf: 0, pc: 0, partidos: 0, sets: 0, setsGan: 0, setGanD: 0, setPerD: 0, partGan: 0, detalle: 0, bloque: 0, minutos: 0, conDur: 0, minGan: 0, nGan: 0, minPerd: 0, nPerd: 0, lados: { drive: ladoNuevo(), reves: ladoNuevo(), sin: ladoNuevo() } }; });
   const enBloque = new Set();
   (datos.bloques || []).forEach(b => (b.jornadas || []).forEach(id => enBloque.add(id)));
 
@@ -83,6 +118,12 @@ function calcular(datos) {
             const sl = s.lados[ladoDe(p, id)];
             sl.pf += pf; sl.pc += pc; sl.partidos += 1; sl.sets += p.sets.length;
             sl.setsGan += gano; sl.setPerD += perdio; sl.partGan += gano > perdio ? 1 : 0;
+            const dm = durDe(p);
+            if (dm) {
+              s.minutos += dm; s.conDur += 1; sl.minutos += dm; sl.conDur += 1; s.pfDur = (s.pfDur || 0) + pf;
+              if (dm > (s.maxDur || 0)) s.maxDur = dm;
+              if (gano > perdio) { s.minGan += dm; s.nGan += 1; } else { s.minPerd += dm; s.nPerd += 1; }
+            }
             puntos[id] = (puntos[id] || 0) + pf;
           });
         });
@@ -104,6 +145,9 @@ function calcular(datos) {
     s.balance = s.pf - s.pc;
     s.promPartido = s.partidos ? s.pf / s.partidos : 0;
     s.promSet = s.sets ? s.pf / s.sets : 0;
+    s.durMedia = s.conDur ? s.minutos / s.conDur : 0;
+    s.durGan = s.nGan ? s.minGan / s.nGan : 0;
+    s.durPerd = s.nPerd ? s.minPerd / s.nPerd : 0;
     Object.values(s.lados).forEach(cerrarLado);
   });
   return { porJugador: st, porJornada, enBloque };
@@ -255,21 +299,14 @@ function vistaJornada(id) {
 
   if (j.partidos && j.partidos.length) {
     app.appendChild(el("div", "sec", "Partidos"));
-    const pc = el("div", "card pad0");
     j.partidos.forEach((p, i) => {
-      const setsA = p.sets.filter(s => s[0] > s[1]).length;
-      const setsB = p.sets.length - setsA;
-      const ganaA = setsA > setsB;
-      const block = el("div", "partido");
-      block.appendChild(el("div", "prow", `
-        <div class="names ${ganaA ? "" : "lose"}">${nombresConLado(p.a, p.lados)}${ganaA ? '<span class="win">GANA</span>' : ""}</div>
-        <div class="sets">${p.sets.map(s => `<span class="set ${s[0] > s[1] ? "w" : ""}">${s[0]}</span>`).join("")}</div>`));
-      block.appendChild(el("div", "prow", `
-        <div class="names ${ganaA ? "lose" : ""}">${nombresConLado(p.b, p.lados)}${ganaA ? "" : '<span class="win">GANA</span>'}</div>
-        <div class="sets">${p.sets.map(s => `<span class="set ${s[1] > s[0] ? "w" : ""}">${s[1]}</span>`).join("")}</div>`));
-      pc.appendChild(block);
+      app.appendChild(tarjetaPartido(p, { titulo: "Partido " + (i + 1) }));
     });
-    app.appendChild(pc);
+    const conDur = j.partidos.filter(p => durDe(p)).length;
+    if (conDur) {
+      const tot = j.partidos.reduce((a, p) => a + (durDe(p) || 0), 0);
+      app.appendChild(el("p", "muted small", `Duración total del día: ${minTxt(tot)}${conDur < j.partidos.length ? ` (medida en ${conDur} de ${j.partidos.length} partidos)` : ""}.`));
+    }
   } else {
     app.appendChild(el("div", "note", "De esta jornada solo quedaron los totales en el papel, sin el detalle de los partidos."));
   }
@@ -440,12 +477,18 @@ function vistaJugador(id) {
     const wrap = el("div", "lados");
     [["Drive", dd], ["Revés", rr]].forEach(([txt, d]) => {
       const c = el("div", "lado-c");
+      if (!d.partidos) {
+        c.innerHTML = `<b class="lado-t">${txt}</b><p class="muted small" style="margin:8px 0 0">Sin partidos anotados de este lado.</p>`;
+        wrap.appendChild(c);
+        return;
+      }
       c.innerHTML = `<b class="lado-t">${txt}</b>
         <div class="lado-big">${Math.round(d.pctPartidos * 100)}%<em>partidos ganados</em></div>
         <div class="lado-row"><span>Partidos</span><b>${d.partGan}-${d.partidos - d.partGan}</b></div>
         <div class="lado-row"><span>Juegos</span><b>${d.pf}-${d.pc}</b></div>
         <div class="lado-row"><span>% juegos</span><b>${Math.round(d.pctJuegos * 100)}%</b></div>
-        <div class="lado-row"><span>Juegos por partido</span><b>${n2(d.promPartido)}</b></div>`;
+        <div class="lado-row"><span>Juegos por partido</span><b>${n2(d.promPartido)}</b></div>
+        ${d.conDur ? `<div class="lado-row"><span>Duración media</span><b>${minTxt(d.durMedia)}</b></div>` : ""}`;
       wrap.appendChild(c);
     });
     app.appendChild(wrap);
@@ -462,6 +505,22 @@ function vistaJugador(id) {
     const sinLado = L.sin.partidos;
     app.appendChild(el("p", "muted small", txt + (sinLado ? ` Quedan ${sinLado} partido${sinLado === 1 ? "" : "s"} sin lado anotado, que no entran en esta comparación.` : "")));
     app.appendChild(el("p", "muted small", "Cuenta solo los partidos con detalle y con el lado marcado. Los totales del papel y los partidos sin lado no entran."));
+  }
+
+  if (s.conDur) {
+    app.appendChild(el("div", "sec", "Duración"));
+    const gd = el("div", "grid");
+    gd.appendChild(el("div", "stat", `<b>${Math.round(s.durMedia)} min</b><span>Duración media</span>`));
+    gd.appendChild(el("div", "stat", `<b>${minTxt(s.minutos)}</b><span>Tiempo jugado</span>`));
+    app.appendChild(gd);
+    const cd = el("div", "card");
+    let html = `<div class="lado-row"><span>Partido más largo</span><b>${minTxt(s.maxDur)}</b></div>
+      ${s.pfDur ? `<div class="lado-row"><span>Minutos por juego</span><b>${n2(s.minutos / s.pfDur)}</b></div>` : ""}`;
+    if (s.nGan) html += `<div class="lado-row"><span>Media en los que ganó</span><b>${minTxt(s.durGan)}</b></div>`;
+    if (s.nPerd) html += `<div class="lado-row"><span>Media en los que perdió</span><b>${minTxt(s.durPerd)}</b></div>`;
+    cd.innerHTML = html;
+    app.appendChild(cd);
+    app.appendChild(el("p", "muted small", `Cuenta los ${s.conDur} partidos con la duración anotada. La duración se carga al editar la jornada.`));
   }
 
   app.appendChild(el("div", "sec", "Insignias"));
@@ -502,22 +561,16 @@ function vistaJugador(id) {
     const pc = p.sets.reduce((a, x) => a + x[1 - i], 0);
     const setsG = p.sets.filter(x => x[i] > x[1 - i]).length;
     const setsVista = p.sets.map(x => i === 0 ? [x[0], x[1]] : [x[1], x[0]]);
-    partidos.push({ jn, compa, rival, pf, pc, gano: setsG * 2 > p.sets.length, sets: setsVista, i, lado: ladoDe(p, id) });
+    partidos.push({ jn, p, compa, rival, pf, pc, gano: setsG * 2 > p.sets.length, sets: setsVista, i, lado: ladoDe(p, id) });
   }));
   if (partidos.length) {
     app.appendChild(el("div", "sec", "Partidos"));
-    const card = el("div", "card pad0");
     partidos.slice().reverse().forEach(x => {
       const e = etiquetaJornada(x.jn);
-      card.appendChild(el("div", "partido", `
-        <div class="prow">
-          <div class="names">${esc(nombre(id))} y ${esc(nombre(x.compa))}</div>
-          <div class="big" style="font-size:15px">${x.pf}<em>${x.gano ? "ganado" : "perdido"}</em></div>
-        </div>
-        <div class="muted small" style="margin-top:3px">vs ${esc(nombrePareja(x.rival))}</div>
-        <div class="muted small" style="margin-top:2px">${e.d} ${e.m} · ${x.lado === "drive" ? "drive" : x.lado === "reves" ? "revés" : "sin lado"} · ${x.sets.map(s => s[0] + "-" + s[1]).join("  ")}</div>`));
+      const et = x.jn.fecha ? e.d + " " + e.m : (x.jn.corto || "s/f");
+      app.appendChild(tarjetaPartido(x.p, { titulo: et, marca: id, cls: "chica" }));
     });
-    app.appendChild(card);
+    app.appendChild(el("p", "muted small", "El trofeo marca la pareja que ganó el partido y el verde los juegos de cada set. Tu pareja va arriba."));
   }
 }
 
@@ -594,11 +647,15 @@ function editorJornada(pre) {
     ? [...new Set(pre.partidos.reduce((acc, p) => acc.concat(p.a, p.b), []))]
     : (pre && pre.ids ? pre.ids.slice() : ["manu", "jero", "edw", "juancho"]);
   const sel = new Set(ids0);
-  const draft = pre && pre.partidos ? pre.partidos.map(p => ({
-    a: p.a.slice(), b: p.b.slice(),
-    sets: (p.sets || []).map(x => [x[0], x[1]]),
-    lados: Object.assign({}, p.lados || {})
-  })) : [];
+  const draft = pre && pre.partidos ? pre.partidos.map(p => {
+    const o = {
+      a: p.a.slice(), b: p.b.slice(),
+      sets: (p.sets || []).map(x => [x[0], x[1]]),
+      lados: Object.assign({}, p.lados || {})
+    };
+    if (durDe(p)) o.dur = durDe(p);
+    return o;
+  }) : [];
   let actual = { a: [], b: [] };
   let sets = [[null, null], [null, null]];
   let lados = {};
@@ -775,6 +832,7 @@ function editorJornada(pre) {
       const vSet = (v) => (v == null ? "–" : v);
       if (!p.lados) p.lados = {};
       const row = el("div", "partido", `
+        <div class="dp-num">Partido ${i + 1}</div>
         <div class="prow"><div class="names ${ganaA ? "" : "lose"}">${nombresConLado(p.a, p.lados)}</div>
           <div class="sets">${conJuegos ? p.sets.map(s => `<span class="set ${s[0] > s[1] ? "w" : ""}">${vSet(s[0])}</span>`).join("") : '<span class="muted small">sin juegos</span>'}</div></div>
         <div class="prow" style="margin-top:4px"><div class="names ${ganaA ? "lose" : ""}">${nombresConLado(p.b, p.lados)}</div>
@@ -783,10 +841,15 @@ function editorJornada(pre) {
           <div class="lp-row"><span class="lp-k">Pareja A</span></div>
           <div class="lp-row"><span class="lp-k">Pareja B</span></div>
         </div>
+        <div class="mc-dur"><span class="lp-k">Duración</span><input class="dur" type="tel" inputmode="numeric" maxlength="3" placeholder="min" value="${p.dur ? p.dur : ""}"><small>minutos</small></div>
         <button class="btn alt quitar" style="margin-top:8px;padding:8px;font-size:12px">Quitar</button>`);
       const lp = row.querySelectorAll(".lp-row");
       lp[0].appendChild(segLado(p.a, p.lados, pintarDraft));
       lp[1].appendChild(segLado(p.b, p.lados, pintarDraft));
+      row.querySelector(".dur").oninput = (ev) => {
+        const v = parseInt(ev.target.value, 10);
+        if (!isFinite(v) || v <= 0) delete p.dur; else p.dur = v;
+      };
       row.querySelector(".quitar").onclick = () => { draft.splice(i, 1); pintarDraft(); $("#num-p").textContent = "Partido " + (draft.length + 1); };
       c.appendChild(row);
     });
@@ -818,6 +881,7 @@ function editorJornada(pre) {
     if (!draft.length) return toast("Agrega al menos un partido");
     const limpios = draft.map(p => {
       const o = { a: p.a.slice(), b: p.b.slice(), sets: p.sets.map(x => [x[0], x[1]]) };
+      if (p.dur) o.dur = p.dur;
       const l = {};
       p.a.concat(p.b).forEach(id => { if (ladoValido(p.lados && p.lados[id])) l[id] = p.lados[id]; });
       if (Object.keys(l).length) o.lados = l;
