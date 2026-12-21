@@ -868,7 +868,13 @@ function normAttr(esc2, k, v) {
   if (e.max === e.min) return 0.5;
   return Math.max(0, Math.min(1, (v - e.min) / (e.max - e.min)));
 }
-function radarSVG(vals, tenue) {
+const COLORES = { manu: "#0f3d2e", jero: "#2f6f8f", edw: "#b5651d", juancho: "#6b4a8f", sebas: "#7a8b83", xander: "#4a6b7a" };
+function colorJugador(id) { return COLORES[id] || "#0f3d2e"; }
+function rgba(hex, a) {
+  const h = hex.replace("#", "");
+  return "rgba(" + parseInt(h.slice(0, 2), 16) + "," + parseInt(h.slice(2, 4), 16) + "," + parseInt(h.slice(4, 6), 16) + "," + a + ")";
+}
+function radarSVG(vals, tenue, color, otro) {
   const cx = 118, cy = 112, r = 82, n = vals.length;
   const punto = (i, f) => {
     const ang = -Math.PI / 2 + i * 2 * Math.PI / n;
@@ -883,15 +889,29 @@ function radarSVG(vals, tenue) {
     const [x, y] = punto(i, 1);
     red += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e4ebe7" stroke-width="1"/>`;
   });
-  const pol = vals.map((v, i) => punto(i, Math.max(0.04, v)).map(x => x.toFixed(1)).join(",")).join(" ");
-  const relleno = tenue ? "rgba(15,61,46,.10)" : "rgba(15,61,46,.18)";
-  const linea = tenue ? "#8fb3a6" : "#0f3d2e";
-  red += `<polygon points="${pol}" fill="${relleno}" stroke="${linea}" stroke-width="2" ${tenue ? 'stroke-dasharray="5 4"' : ""}/>`;
-  vals.forEach((v, i) => {
-    const [x, y] = punto(i, Math.max(0.04, v));
-    red += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${linea}"/>`;
-  });
-  return `<svg class="radar" viewBox="0 0 236 224" role="img" aria-label="Gráfico de atributos">${red}</svg>`;
+  const serie = (v, t, col, radio) => {
+    const pol = v.map((x, i) => punto(i, Math.max(0.04, x)).map(y => y.toFixed(1)).join(",")).join(" ");
+    let o = `<polygon points="${pol}" fill="${rgba(col, t ? 0.07 : 0.15)}" stroke="${col}" stroke-width="2" ${t ? 'stroke-dasharray="5 4"' : ""}/>`;
+    v.forEach((x, i) => {
+      const [px, py] = punto(i, Math.max(0.04, x));
+      o += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${radio}" fill="${col}"/>`;
+    });
+    return o;
+  };
+  if (otro) red += serie(otro.vals, otro.tenue, otro.color, 2.5);
+  red += serie(vals, tenue, color, 3);
+  let rot = "";
+  if (otro && otro.etiquetas) {
+    otro.etiquetas.forEach((txt, i) => {
+      const ang = -Math.PI / 2 + i * 2 * Math.PI / n;
+      const x = cx + Math.cos(ang) * (r + 10), y = cy + Math.sin(ang) * (r + 10);
+      const cos = Math.cos(ang);
+      const anchor = Math.abs(cos) < 0.25 ? "middle" : (cos > 0 ? "start" : "end");
+      rot += `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="${anchor}" font-size="9" font-weight="700" fill="#7a8b83">${txt}</text>`;
+    });
+  }
+  const vb = otro ? "-18 -4 272 224" : "0 0 236 224";
+  return `<svg class="radar" viewBox="${vb}" role="img" aria-label="Gráfico de atributos">${red}${rot}</svg>`;
 }
 function textoVersat(a) {
   if (a.dd.partidos && a.rr.partidos) {
@@ -916,6 +936,14 @@ function tarjetaFifa(id) {
   const esc2 = escalaGrupo();
   const vals = ATTRS.map(([k]) => normAttr(esc2, k, a[k]));
   const tenue = a.partidos < 5;
+  const colA = colorJugador(id);
+  const cmpId = (S.cmp && S.cmp[id] && S.cmp[id] !== id) ? S.cmp[id] : null;
+  const b = cmpId ? attrsJugador(cmpId) : null;
+  const valsB = b ? ATTRS.map(([k]) => normAttr(esc2, k, b[k])) : null;
+  const colB = cmpId ? colorJugador(cmpId) : null;
+  const otros = S.datos.jugadores
+    .filter(x => x.tipo === "fijo" && x.id !== id && S.stats.porJugador[x.id] && (S.stats.porJugador[x.id].detalle || 0) > 0)
+    .sort((x, y) => (S.stats.porJugador[y.id].promPartido || 0) - (S.stats.porJugador[x.id].promPartido || 0));
   const card = el("div", "card fifa");
   const filas = [
     ["Victorias", Math.round(a.victorias * 100) + "% de partidos ganados"],
@@ -925,17 +953,68 @@ function tarjetaFifa(id) {
     ["Resistencia", a.resistencia ? Math.round(a.resistencia) + " min de media" : "sin duración anotada"],
     ["Versatilidad", textoVersat(a)]
   ];
+  const leyenda = b ? `<div class="fifa-leyenda">
+      <span><i style="background:${colA}"></i>${esc(j.nombre)}</span>
+      <span><i style="background:${colB}"></i>${esc(nombre(cmpId))}</span>
+    </div>` : "";
+  let resumen = "";
+  if (b) {
+    const filasCmp = ATTRS.map(([k], i) => {
+      const va = a.hay[k] ? Math.round(vals[i] * 100) : null;
+      const vb = b.hay[k] ? Math.round(valsB[i] * 100) : null;
+      return (va === null || vb === null) ? null : vb - va;
+    }).filter(x => x !== null);
+    const arriba = filasCmp.filter(x => x > 0).length;
+    const abajo = filasCmp.filter(x => x < 0).length;
+    const empate = filasCmp.filter(x => x === 0).length;
+    const tot = filasCmp.length;
+    if (arriba === 0 && abajo === 0) resumen = "Van iguales en los " + tot + " ejes con datos.";
+    else if (arriba === abajo) resumen = "Van parejos: cada uno arriba en " + arriba + " de " + tot + " ejes.";
+    else {
+      const quien = arriba > abajo ? nombre(cmpId) : j.nombre;
+      const n = Math.max(arriba, abajo);
+      resumen = quien + " va arriba en " + n + " de " + tot + " ejes" + (empate ? "; empatan en " + empate : "") + ".";
+    }
+  }
+  const tabla = b ? `<div class="fifa-tabla">
+      <span class="h">Eje</span><span class="h">${esc(j.nombre)}</span><span class="h">${esc(nombre(cmpId))}</span><span class="h">Dif</span>
+      ${ATTRS.map(([k, txt], i) => {
+        const va = a.hay[k] ? Math.round(vals[i] * 100) : null;
+        const vb = b.hay[k] ? Math.round(valsB[i] * 100) : null;
+        const d = (va !== null && vb !== null) ? vb - va : null;
+        const col = d === null ? "#7a8b83" : (d > 0 ? colB : d < 0 ? colA : "#7a8b83");
+        const dtxt = d === null ? "—" : (d > 0 ? "+" + d : String(d));
+        return `<span class="l">${txt}</span><span class="v">${va === null ? "—" : va}</span><span class="v">${vb === null ? "—" : vb}</span><span class="v d" style="color:${col}">${dtxt}</span>`;
+      }).join("")}
+    </div>` : "";
   card.innerHTML = `<div class="fifa-top">
       <div>${avatarHTML(j.id, "av av-lg")}</div>
       <div class="fifa-nom"><b>${esc(j.nombre)}</b>
         <span>${s.partidos} partidos · ${s.pf} juegos a favor</span></div>
     </div>
-    <div class="fifa-radar">${radarSVG(vals, tenue)}
-      <div class="fifa-ejes">${ATTRS.map(([k, txt], i) => `<span>${txt}<b>${a.hay[k] ? Math.round(vals[i] * 100) : "—"}</b></span>`).join("")}</div>
+    <div class="fifa-radar${b ? " cmp" : ""}">${radarSVG(vals, tenue, colA, b ? { vals: valsB, tenue: b.partidos < 5, color: colB, etiquetas: ATTRS.map(([, t]) => t) } : null)}${b ? "" : `
+      <div class="fifa-ejes">${ATTRS.map(([k, txt], i) => `<span>${txt}<b>${a.hay[k] ? Math.round(vals[i] * 100) : "—"}</b></span>`).join("")}</div>`}
     </div>
+    ${leyenda}
+    <div class="fifa-cmp">
+      <span class="fifa-cmp-t">Comparar con</span>
+      <div class="chips">${otros.map(o => `<button type="button" class="chip${o.id === cmpId ? " cmp-on" : ""}" data-cmp="${o.id}" style="border-color:${colorJugador(o.id)};color:${colorJugador(o.id)}"><i class="cd" style="background:${colorJugador(o.id)}"></i>${esc(o.nombre)}</button>`).join("")}</div>
+    </div>
+    ${tabla}
+    ${resumen ? `<p class="fifa-resumen">${esc(resumen)}</p>` : ""}
     <p class="muted small fifa-nota">Cada eje va de 0 a 100 comparado con el grupo: 100 es el mejor del grupo en ese atributo, 0 el peor. No hay máximos inventados. Un eje sin datos se dibuja al centro y se marca con un guion.</p>
     <p class="muted small fifa-nota"><b>${a.partidos}</b> ${a.partidos === 1 ? "partido entra" : "partidos entran"} en el cálculo${tenue ? " · con menos de cinco el dibujo es una referencia, no una conclusión" : ""}.</p>
     <div class="fifa-lista">${filas.map(([t, v]) => `<div class="lado-row"><span>${t}</span><b>${esc(v)}</b></div>`).join("")}</div>`;
+  card.querySelectorAll("[data-cmp]").forEach(btn => {
+    btn.onclick = () => {
+      const o = btn.getAttribute("data-cmp");
+      S.cmp = S.cmp || {};
+      S.cmp[id] = S.cmp[id] === o ? null : o;
+      const nuevo = tarjetaFifa(id);
+      card.replaceWith(nuevo);
+      animar(nuevo);
+    };
+  });
   return card;
 }
 
