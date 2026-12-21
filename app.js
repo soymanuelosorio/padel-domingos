@@ -819,7 +819,7 @@ const ATTRS = [
   ["juegos", "Juegos"],
   ["dif", "Diferencia"],
   ["regularidad", "Regularidad"],
-  ["resistencia", "Resistencia"],
+  ["dominio", "Dominio"],
   ["versat", "Versatilidad"]
 ];
 function attrsJugador(id) {
@@ -839,11 +839,11 @@ function attrsJugador(id) {
     juegos: s.partidos ? s.pf / s.partidos : 0,
     dif: s.partidos ? (s.pf - s.pc) / s.partidos : 0,
     regularidad: sets ? s.setGanD / sets : 0,
-    resistencia: s.conDur ? s.minutos / s.conDur : 0,
+    dominio: (s.pf + s.pc) ? s.pf / (s.pf + s.pc) : 0,
     versat, dd, rr,
     hay: {
       victorias: !!partidos, juegos: !!s.partidos, dif: !!s.partidos,
-      regularidad: !!sets, resistencia: !!s.conDur, versat: versatDato
+      regularidad: !!sets, dominio: !!(s.pf + s.pc), versat: versatDato
     }
   };
 }
@@ -950,7 +950,7 @@ function tarjetaFifa(id) {
     ["Juegos", n2(a.juegos) + " a favor por partido"],
     ["Diferencia", (a.dif >= 0 ? "+" : "") + n2(a.dif) + " por partido"],
     ["Regularidad", Math.round(a.regularidad * 100) + "% de sets ganados"],
-    ["Resistencia", a.resistencia ? Math.round(a.resistencia) + " min de media" : "sin duración anotada"],
+    ["Dominio", Math.round(a.dominio * 100) + "% de juegos ganados"],
     ["Versatilidad", textoVersat(a)]
   ];
   const leyenda = b ? `<div class="fifa-leyenda">
